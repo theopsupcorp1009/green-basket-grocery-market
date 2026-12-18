@@ -44,9 +44,16 @@ const GoogleIcon = () => (
 
 const SignInPage = () => {
   const [showCredentials, setShowCredentials] = useState(true);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
   const handleSignIn = (e) => {
     e.preventDefault();
+  };
+
+  const fillCredentials = (credential) => {
+    setEmail(credential.email);
+    setPassword(credential.password);
   };
 
   const handleSignUpWithGoogle = () => {};
@@ -69,6 +76,8 @@ const SignInPage = () => {
             <input
               id="email"
               type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               placeholder="you@greenbasket.io"
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
@@ -92,6 +101,8 @@ const SignInPage = () => {
             <input
               id="password"
               type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
@@ -177,6 +188,7 @@ const SignInPage = () => {
                     </span>
                     <button
                       type="button"
+                      onClick={() => fillCredentials(credential)}
                       className="shrink-0 text-xs font-semibold text-emerald-600 hover:text-emerald-700"
                     >
                       Fill
