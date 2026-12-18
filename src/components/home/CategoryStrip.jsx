@@ -1,0 +1,51 @@
+const categories = [
+  "All",
+  "Vegetables",
+  "Fruits",
+  "Dairy & Eggs",
+  "Bakery",
+  "Pantry",
+];
+
+const CategoryStrip = () => {
+  return (
+    <section className="w-full px-4 pb-4 sm:px-6 lg:px-8">
+      <div className="flex items-center rounded-2xl border border-slate-200 bg-white px-3 py-3 shadow-sm sm:px-5">
+        {/* Aisles Label (desktop) */}
+        <div className="hidden shrink-0 items-center gap-2 border-r border-slate-200 pr-4 md:flex">
+          <svg
+            className="h-4 w-4 text-emerald-600"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            <path d="M4 7h16M4 12h16M4 17h16" />
+            <circle cx="9" cy="7" r="2" fill="white" />
+            <circle cx="15" cy="12" r="2" fill="white" />
+            <circle cx="8" cy="17" r="2" fill="white" />
+          </svg>
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Aisles
+          </span>
+        </div>
+
+        {/* Categories */}
+        <div className="flex w-full items-center gap-3 overflow-x-auto px-1 md:pl-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {categories.map((category) => (
+            <button
+              key={category}
+              type="button"
+              className="shrink-0 whitespace-nowrap rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:border-emerald-500 hover:text-emerald-700 sm:px-5 sm:py-2.5"
+            >
+              {category}
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+export default CategoryStrip;
