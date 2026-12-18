@@ -89,14 +89,14 @@ const Navbar = ({ cartCount = 0 }) => {
           </Link>
 
           <Link
-            href="/login"
+            href="/sign-in"
             className="px-1 text-sm font-medium text-slate-800 transition-colors hover:text-emerald-600 md:px-2 md:text-[15px]"
           >
             Login
           </Link>
 
           <Link
-            href="/register"
+            href="/sign-up"
             className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 sm:px-5 sm:py-2.5 md:text-[15px]"
           >
             Register
