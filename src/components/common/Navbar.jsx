@@ -47,20 +47,17 @@ const Navbar = ({ cartCount = 0 }) => {
         {/* Desktop Links */}
         <ul className="hidden h-full items-center gap-8 md:flex">
           {navLinks.map((link) => (
-            <li key={link.href} className="relative flex h-full items-center">
+            <li key={link.href} className="flex h-full items-center">
               <Link
                 href={link.href}
-                className={`flex h-full items-center text-[15px] font-medium transition-colors ${
+                className={`relative flex h-full items-center text-[15px] font-medium transition-colors focus:outline-none ${
                   isActive(link.href)
-                    ? "text-emerald-600"
-                    : "text-slate-700 hover:text-emerald-600"
+                    ? "text-emerald-600 after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-full after:rounded-full after:bg-emerald-600 after:content-['']"
+                    : "text-slate-700 hover:text-emerald-600 focus:text-emerald-600 focus:after:absolute focus:after:bottom-0 focus:after:left-0 focus:after:h-0.5 focus:after:w-full focus:after:rounded-full focus:after:bg-emerald-600 focus:after:content-['']"
                 }`}
               >
                 {link.label}
               </Link>
-              {isActive(link.href) && (
-                <span className="absolute bottom-0 left-0 h-0.5 w-full rounded-full bg-emerald-600" />
-              )}
             </li>
           ))}
         </ul>
