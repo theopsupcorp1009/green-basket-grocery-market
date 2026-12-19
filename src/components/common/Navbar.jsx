@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import Image from "next/image";
 
 const navLinks = [
   { label: "Home", href: "/" },
@@ -147,9 +148,11 @@ const Navbar = ({ cartCount = 0 }) => {
                 className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1.5 pl-1.5 pr-2.5 transition-colors hover:border-emerald-300 sm:pr-3"
               >
                 {user.image ? (
-                  <img
+                  <Image
                     src={user.image}
-                    alt={user.name}
+                    alt={user.name || "Profile"}
+                    width={28}
+                    height={28}
                     className="h-7 w-7 rounded-full object-cover"
                   />
                 ) : (

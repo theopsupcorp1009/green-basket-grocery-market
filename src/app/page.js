@@ -1,5 +1,6 @@
 import CategoryStrip from "@/components/home/CategoryStrip";
 import FeaturedStores from "@/components/home/FeaturedStores";
+import FeatureProducts from "@/components/home/FeatureProducts";
 import HeroCarousel from "@/components/home/HeroCarousel";
 import HowItWorks from "@/components/home/HowItWorks";
 import Specialoffers from "@/components/home/Specialoffers";
@@ -11,6 +12,7 @@ export default function Home() {
    <HeroCarousel/>
    <CategoryStrip/>
    <Specialoffers/>
+   <FeatureProducts/>
    <WhyChooseUs/>
    <FeaturedStores/>
    <HowItWorks/>
