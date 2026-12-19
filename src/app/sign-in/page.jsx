@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { authClient } from "@/lib/auth-client";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 
 const credentials = [
   {
@@ -43,21 +47,107 @@ const GoogleIcon = () => (
 );
 
 const SignInPage = () => {
+  const router = useRouter();
+
   const [showCredentials, setShowCredentials] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
-  const handleSignIn = (e) => {
+  const validateForm = () => {
+    const newErrors = {};
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail) {
+      newErrors.email = "Email address is required.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      newErrors.email = "Please enter a valid email address.";
+    }
+
+    if (!password) {
+      newErrors.password = "Password is required.";
+    } else if (password.length < 6) {
+      newErrors.password = "Password must be at least 6 characters long.";
+    }
+
+    return newErrors;
+  };
+
+  const inputClass = (field) => {
+    const borderClass = errors[field]
+      ? "border-rose-400 focus:border-rose-400 focus:ring-rose-500/20"
+      : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20";
+
+    return `w-full rounded-xl border bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 ${borderClass}`;
+  };
+
+  const handleSignIn = async (e) => {
     e.preventDefault();
 
+    const validationErrors = validateForm();
+    setErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
+      toast.warning("Please fix the highlighted fields.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const { data, error } = await authClient.signIn.email({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+
+      if (error) {
+        toast.error(error.message || "Invalid email or password.");
+        return;
+      }
+
+      const role = data?.user?.role;
+      let destination = "/dashboard/customer";
+      if (role === "admin") destination = "/dashboard/admin";
+      if (role === "manager") destination = "/dashboard/manager";
+
+      toast.success("Signed in successfully!");
+      setTimeout(() => {
+        router.push(destination);
+        router.refresh();
+      }, 1000);
+    } catch {
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const fillCredentials = (credential) => {
     setEmail(credential.email);
     setPassword(credential.password);
+    setErrors({});
   };
 
-  const handleSignUpWithGoogle = () => {};
+  const handleSignUpWithGoogle = async () => {
+    setGoogleLoading(true);
+
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/dashboard/customer",
+      });
+
+      if (error) {
+        toast.error(error.message || "Google sign-in failed.");
+      }
+    } catch {
+      toast.error("Google sign-in failed. Please try again.");
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   return (
     <div className="w-full bg-slate-50 px-4 py-10 sm:px-6 sm:py-16">
@@ -66,7 +156,7 @@ const SignInPage = () => {
           Sign In to GreenBasket
         </h1>
 
-        <form onSubmit={handleSignIn} className="mt-6 space-y-4">
+        <form onSubmit={handleSignIn} noValidate className="mt-6 space-y-4">
           <div>
             <label
               htmlFor="email"
@@ -78,10 +168,17 @@ const SignInPage = () => {
               id="email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setErrors((prev) => ({ ...prev, email: "" }));
+              }}
               placeholder="you@greenbasket.io"
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              aria-invalid={errors.email ? "true" : "false"}
+              className={inputClass("email")}
             />
+            {errors.email && (
+              <p className="mt-1 text-xs text-rose-600">{errors.email}</p>
+            )}
           </div>
 
           <div>
@@ -103,26 +200,38 @@ const SignInPage = () => {
               id="password"
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setErrors((prev) => ({ ...prev, password: "" }));
+              }}
               placeholder="Enter your password"
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              aria-invalid={errors.password ? "true" : "false"}
+              className={inputClass("password")}
             />
+            {errors.password && (
+              <p className="mt-1 text-xs text-rose-600">{errors.password}</p>
+            )}
           </div>
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
+            disabled={loading || googleLoading}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Login
+            {loading && (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+            )}
+            {loading ? "Signing In..." : "Login"}
           </button>
 
           <button
             type="button"
             onClick={handleSignUpWithGoogle}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            disabled={loading || googleLoading}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <GoogleIcon />
-            Continue with Google
+            {googleLoading ? "Connecting..." : "Continue with Google"}
           </button>
         </form>
 
@@ -201,6 +310,8 @@ const SignInPage = () => {
           )}
         </div>
       </div>
+
+      <ToastContainer position="top-center" autoClose={1000} />
     </div>
   );
 };

@@ -1,7 +1,11 @@
 "use client";
 
-import { authClient } from "@/lib/auth-client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { authClient } from "@/lib/auth-client";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 
 const GoogleIcon = () => (
   <svg className="h-4 w-4" viewBox="0 0 48 48" aria-hidden="true">
@@ -40,21 +44,133 @@ const CheckCircleIcon = () => (
 );
 
 const SignUpPage = () => {
-  const handleSignUp = async(e) => {
-    e.preventDefault();
-    
-    const formData = new FormData(e.currentTarget);
-    const userData = Object.fromEntries(formData.entries());
-    const {data, error} = await authClient.signUp.email({
-      ...userData,
-      callbackURL: '/sign-in',
-    })
+  const router = useRouter();
+
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    photoUrl: "",
+    role: "customer",
+    password: "",
+  });
+  const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  const passwordChecks = {
+    length: formData.password.length >= 6,
+    uppercase: /[A-Z]/.test(formData.password),
+    lowercase: /[a-z]/.test(formData.password),
   };
 
-  const handleSignUpWithGoogle = async() => {
-    const data = await authClient.signIn.social({
-    provider: "google",
-  });
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: "" }));
+  };
+
+  const validateForm = () => {
+    const newErrors = {};
+    const name = formData.name.trim();
+    const email = formData.email.trim();
+    const photoUrl = formData.photoUrl.trim();
+    const password = formData.password;
+
+    if (!name) {
+      newErrors.name = "Full name is required.";
+    } else if (name.length < 2) {
+      newErrors.name = "Name must be at least 2 characters.";
+    }
+
+    if (!email) {
+      newErrors.email = "Email address is required.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      newErrors.email = "Please enter a valid email address.";
+    }
+
+    if (photoUrl && !/^https?:\/\/.+/i.test(photoUrl)) {
+      newErrors.photoUrl =
+        "Enter a valid image URL starting with http:// or https://.";
+    }
+
+    if (!["customer", "manager"].includes(formData.role)) {
+      newErrors.role = "Please select a role.";
+    }
+
+    if (!password) {
+      newErrors.password = "Password is required.";
+    } else if (password.length < 6) {
+      newErrors.password = "Password must be at least 6 characters long.";
+    } else if (!/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
+      newErrors.password =
+        "Password must include at least one uppercase and one lowercase letter.";
+    }
+
+    return newErrors;
+  };
+
+  const inputClass = (field) => {
+    const borderClass = errors[field]
+      ? "border-rose-400 focus:border-rose-400 focus:ring-rose-500/20"
+      : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20";
+
+    return `w-full rounded-xl border bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 ${borderClass}`;
+  };
+
+  const handleSignUp = async (e) => {
+    e.preventDefault();
+
+    const validationErrors = validateForm();
+    setErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
+      toast.warning("Please fix the highlighted fields.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const { error } = await authClient.signUp.email({
+        name: formData.name.trim(),
+        email: formData.email.trim().toLowerCase(),
+        password: formData.password,
+        image: formData.photoUrl.trim() || undefined,
+        role: formData.role,
+        callbackURL: "/sign-in",
+      });
+
+      if (error) {
+        toast.error(error.message || "Registration failed. Please try again.");
+        return;
+      }
+
+      toast.success("Account created successfully!");
+      setTimeout(() => router.push("/sign-in"), 1000);
+    } catch {
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSignUpWithGoogle = async () => {
+    setGoogleLoading(true);
+
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/dashboard",
+      });
+
+      if (error) {
+        toast.error(error.message || "Google sign-up failed.");
+      }
+    } catch {
+      toast.error("Google sign-up failed. Please try again.");
+    } finally {
+      setGoogleLoading(false);
+    }
   };
 
   return (
@@ -67,7 +183,7 @@ const SignUpPage = () => {
           Register as a Normal User or Store Manager
         </p>
 
-        <form onSubmit={handleSignUp} className="mt-6 space-y-4">
+        <form onSubmit={handleSignUp} noValidate className="mt-6 space-y-4">
           <div>
             <label
               htmlFor="name"
@@ -79,9 +195,15 @@ const SignUpPage = () => {
               id="name"
               name="name"
               type="text"
+              value={formData.name}
+              onChange={handleChange}
               placeholder="Alex Rivers"
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              aria-invalid={errors.name ? "true" : "false"}
+              className={inputClass("name")}
             />
+            {errors.name && (
+              <p className="mt-1 text-xs text-rose-600">{errors.name}</p>
+            )}
           </div>
 
           <div>
@@ -93,11 +215,17 @@ const SignUpPage = () => {
             </label>
             <input
               id="email"
-              type="email"
               name="email"
+              type="email"
+              value={formData.email}
+              onChange={handleChange}
               placeholder="you@example.com"
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              aria-invalid={errors.email ? "true" : "false"}
+              className={inputClass("email")}
             />
+            {errors.email && (
+              <p className="mt-1 text-xs text-rose-600">{errors.email}</p>
+            )}
           </div>
 
           <div>
@@ -109,11 +237,17 @@ const SignUpPage = () => {
             </label>
             <input
               id="photoUrl"
+              name="photoUrl"
               type="url"
-              name="imageURL"
+              value={formData.photoUrl}
+              onChange={handleChange}
               placeholder="https://example.com/avatar.jpg"
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              aria-invalid={errors.photoUrl ? "true" : "false"}
+              className={inputClass("photoUrl")}
             />
+            {errors.photoUrl && (
+              <p className="mt-1 text-xs text-rose-600">{errors.photoUrl}</p>
+            )}
           </div>
 
           <div>
@@ -127,10 +261,13 @@ const SignUpPage = () => {
               <select
                 id="role"
                 name="role"
-                className="w-full appearance-none rounded-xl border border-slate-200 bg-white px-4 py-3 pr-10 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                value={formData.role}
+                onChange={handleChange}
+                aria-invalid={errors.role ? "true" : "false"}
+                className={`${inputClass("role")} appearance-none pr-10`}
               >
-                <option>Normal User (Customer)</option>
-                <option>Store Manager</option>
+                <option value="customer">Normal User (Customer)</option>
+                <option value="manager">Store Manager</option>
               </select>
               <svg
                 className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
@@ -144,6 +281,9 @@ const SignUpPage = () => {
                 <path d="m6 9 6 6 6-6" />
               </svg>
             </div>
+            {errors.role && (
+              <p className="mt-1 text-xs text-rose-600">{errors.role}</p>
+            )}
           </div>
 
           <div>
@@ -155,42 +295,72 @@ const SignUpPage = () => {
             </label>
             <input
               id="password"
-              type="password"
               name="password"
+              type="password"
+              value={formData.password}
+              onChange={handleChange}
               placeholder="Min 6 chars, 1 uppercase, 1 lowercase"
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              aria-invalid={errors.password ? "true" : "false"}
+              className={inputClass("password")}
             />
 
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-              <span className="flex items-center gap-1.5">
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+              <span
+                className={`flex items-center gap-1.5 ${
+                  passwordChecks.length
+                    ? "font-medium text-emerald-600"
+                    : "text-slate-500"
+                }`}
+              >
                 <CheckCircleIcon />
                 At least 6 chars
               </span>
-              <span className="flex items-center gap-1.5">
+              <span
+                className={`flex items-center gap-1.5 ${
+                  passwordChecks.uppercase
+                    ? "font-medium text-emerald-600"
+                    : "text-slate-500"
+                }`}
+              >
                 <CheckCircleIcon />
                 1 uppercase
               </span>
-              <span className="flex items-center gap-1.5">
+              <span
+                className={`flex items-center gap-1.5 ${
+                  passwordChecks.lowercase
+                    ? "font-medium text-emerald-600"
+                    : "text-slate-500"
+                }`}
+              >
                 <CheckCircleIcon />
                 1 lowercase
               </span>
             </div>
+
+            {errors.password && (
+              <p className="mt-1 text-xs text-rose-600">{errors.password}</p>
+            )}
           </div>
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
+            disabled={loading || googleLoading}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Register
+            {loading && (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+            )}
+            {loading ? "Creating Account..." : "Register"}
           </button>
 
           <button
-            type="submit"
+            type="button"
             onClick={handleSignUpWithGoogle}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            disabled={loading || googleLoading}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <GoogleIcon />
-            Continue with Google
+            {googleLoading ? "Connecting..." : "Continue with Google"}
           </button>
         </form>
 
@@ -204,6 +374,8 @@ const SignUpPage = () => {
           </Link>
         </p>
       </div>
+
+      <ToastContainer position="top-center" autoClose={1000} />
     </div>
   );
 };
