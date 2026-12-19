@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { authClient } from "@/lib/auth-client";
 
 const navLinks = [
   { label: "Home", href: "/" },
@@ -10,13 +11,58 @@ const navLinks = [
   { label: "Dashboard", href: "/dashboard" },
 ];
 
+const roleLabels = {
+  admin: "ADMIN",
+  manager: "STORE MANAGER",
+  customer: "CUSTOMER",
+};
+
+const getRole = (user) => String(user?.role || "customer").toLowerCase();
+
+const getProfileHref = (user) => {
+  const role = getRole(user);
+  if (role === "admin") return "/dashboard/admin/profile";
+  if (role === "manager") return "/dashboard/manager/profile";
+  return "/dashboard/customer/profile";
+};
+
+const getInitials = (name) => {
+  if (!name) return "U";
+  return name
+    .trim()
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+};
+
 const Navbar = ({ cartCount = 0 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const pathname = usePathname();
+  const router = useRouter();
+
+  const { data: session, isPending } = authClient.useSession();
+  const user = session?.user;
+  const role = getRole(user);
 
   const isActive = (href) => {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(href + "/");
+  };
+
+  const handleSignOut = async () => {
+    setMenuOpen(false);
+    setProfileOpen(false);
+
+    await authClient.signOut({
+      fetchOptions: {
+        onSuccess: () => {
+          router.push("/sign-in");
+        },
+      },
+    });
   };
 
   return (
@@ -88,19 +134,114 @@ const Navbar = ({ cartCount = 0 }) => {
             </span>
           </Link>
 
-          <Link
-            href="/sign-in"
-            className="px-1 text-sm font-medium text-slate-800 transition-colors hover:text-emerald-600 md:px-2 md:text-[15px]"
-          >
-            Login
-          </Link>
+          {isPending ? (
+            <span className="h-9 w-24 animate-pulse rounded-full bg-slate-100" />
+          ) : user ? (
+            /* Logged-in Profile Dropdown */
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileOpen(!profileOpen)}
+                aria-label="Profile menu"
+                aria-expanded={profileOpen}
+                className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1.5 pl-1.5 pr-2.5 transition-colors hover:border-emerald-300 sm:pr-3"
+              >
+                {user.image ? (
+                  <img
+                    src={user.image}
+                    alt={user.name}
+                    className="h-7 w-7 rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-700 text-[11px] font-bold text-white">
+                    {getInitials(user.name)}
+                  </span>
+                )}
 
-          <Link
-            href="/sign-up"
-            className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 sm:px-5 sm:py-2.5 md:text-[15px]"
-          >
-            Register
-          </Link>
+                <span className="max-w-[110px] truncate text-sm font-semibold text-slate-800">
+                  {user.name}
+                </span>
+
+                <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 md:inline-block">
+                  {roleLabels[role] || "CUSTOMER"}
+                </span>
+
+                <svg
+                  className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                    profileOpen ? "rotate-180" : ""
+                  }`}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+
+              {profileOpen && (
+                <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
+                  <Link
+                    href={getProfileHref(user)}
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                  >
+                    <svg
+                      className="h-4 w-4 text-slate-500"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <circle cx="12" cy="8" r="4" />
+                      <path d="M4 21a8 8 0 0 1 16 0" />
+                    </svg>
+                    Profile Settings
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
+                  >
+                    <svg
+                      className="h-4 w-4"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <path d="m16 17 5-5-5-5M21 12H9" />
+                    </svg>
+                    Logout
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              <Link
+                href="/sign-in"
+                className="px-1 text-sm font-medium text-slate-800 transition-colors hover:text-emerald-600 md:px-2 md:text-[15px]"
+              >
+                Login
+              </Link>
+
+              <Link
+                href="/sign-up"
+                className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 sm:px-5 sm:py-2.5 md:text-[15px]"
+              >
+                Register
+              </Link>
+            </>
+          )}
 
           {/* Mobile Menu Button */}
           <button
@@ -157,6 +298,26 @@ const Navbar = ({ cartCount = 0 }) => {
               </li>
             ))}
           </ul>
+
+          {user && (
+            <div className="mt-2 border-t border-slate-200 pt-2">
+              <Link
+                href={getProfileHref(user)}
+                onClick={() => setMenuOpen(false)}
+                className="block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                Profile Settings
+              </Link>
+
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
+              >
+                Logout
+              </button>
+            </div>
+          )}
         </div>
       )}
     </header>
