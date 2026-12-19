@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { useCart } from "@/context/CartContext";
 import Image from "next/image";
 
 const navLinks = [
@@ -38,9 +39,10 @@ const getInitials = (name) => {
     .toUpperCase();
 };
 
-const Navbar = ({ cartCount = 0 }) => {
+const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const { cartCount } = useCart();
   const pathname = usePathname();
   const router = useRouter();
 

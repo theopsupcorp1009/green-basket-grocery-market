@@ -46,6 +46,19 @@ const GoogleIcon = () => (
   </svg>
 );
 
+const getRedirectPath = () => {
+  if (typeof window === "undefined") return null;
+
+  const redirect = new URLSearchParams(window.location.search).get("redirect");
+
+  // Only allow internal paths (e.g. /shop/123)
+  if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
+    return redirect;
+  }
+
+  return null;
+};
+
 const SignInPage = () => {
   const router = useRouter();
 
@@ -107,10 +120,14 @@ const SignInPage = () => {
         return;
       }
 
+      const redirectPath = getRedirectPath();
       const role = data?.user?.role;
-      let destination = "/dashboard/customer";
-      if (role === "admin") destination = "/dashboard/admin";
-      if (role === "manager") destination = "/dashboard/manager";
+
+      let destination = redirectPath || "/dashboard/customer";
+      if (!redirectPath) {
+        if (role === "admin") destination = "/dashboard/admin";
+        if (role === "manager") destination = "/dashboard/manager";
+      }
 
       toast.success("Signed in successfully!");
       setTimeout(() => {
@@ -136,7 +153,7 @@ const SignInPage = () => {
     try {
       const { error } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: "/dashboard/customer",
+        callbackURL: getRedirectPath() || "/dashboard/customer",
       });
 
       if (error) {
