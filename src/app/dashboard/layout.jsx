@@ -1,0 +1,99 @@
+"use client";
+
+import { useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { authClient } from "@/lib/auth-client";
+import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
+
+const getRole = (user) => String(user?.role || "customer").toLowerCase();
+
+const getRoleFromPath = (pathname) => {
+  if (pathname.startsWith("/dashboard/admin")) return "admin";
+  if (pathname.startsWith("/dashboard/manager")) return "manager";
+  if (pathname.startsWith("/dashboard/customer")) return "customer";
+  return null;
+};
+
+const getRoleHome = (role) => {
+  if (role === "admin") return "/dashboard/admin";
+  if (role === "manager") return "/dashboard/manager";
+  return "/dashboard/customer";
+};
+
+const LoadingScreen = ({ message }) => (
+  <div className="flex min-h-[60vh] w-full flex-col items-center justify-center bg-slate-50 px-4 text-center">
+    <span className="h-8 w-8 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-600" />
+    <p className="mt-4 text-sm font-medium text-slate-600">{message}</p>
+  </div>
+);
+
+const DashboardLayoutSkeleton = () => (
+  <div className="min-h-screen w-full bg-slate-50 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+      <div className="h-96 w-full animate-pulse rounded-2xl bg-slate-200 lg:w-72 xl:w-80" />
+
+      <div className="min-w-0 flex-1 space-y-4">
+        <div className="h-8 w-56 animate-pulse rounded-full bg-slate-200" />
+        <div className="h-4 w-40 animate-pulse rounded-full bg-slate-200" />
+
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-24 animate-pulse rounded-2xl bg-slate-200"
+            />
+          ))}
+        </div>
+
+        <div className="h-64 w-full animate-pulse rounded-2xl bg-slate-200" />
+      </div>
+    </div>
+  </div>
+);
+
+export default function DashboardLayout({ children }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
+
+  const user = session?.user;
+  const role = getRole(user);
+  const pathRole = getRoleFromPath(pathname);
+  const roleHome = getRoleHome(role);
+
+  useEffect(() => {
+    if (isPending) return;
+
+    // Guests must sign in first, then come back to the dashboard
+    if (!user) {
+      router.replace(`/sign-in?redirect=${encodeURIComponent(pathname)}`);
+      return;
+    }
+
+    // Keep each role inside its own dashboard area
+    if (pathRole && pathRole !== role) {
+      router.replace(roleHome);
+    }
+  }, [isPending, user, pathname, pathRole, role, roleHome, router]);
+
+  if (isPending) {
+    return <DashboardLayoutSkeleton />;
+  }
+
+  if (!user) {
+    return <LoadingScreen message="Redirecting to login..." />;
+  }
+
+  if (pathRole && pathRole !== role) {
+    return <LoadingScreen message="Redirecting to your dashboard..." />;
+  }
+
+  return (
+    <div className="min-h-screen w-full bg-slate-50 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <DashboardSidebar user={user} role={role} />
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+    </div>
+  );
+}

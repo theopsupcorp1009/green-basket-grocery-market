@@ -1,15 +1,16 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCart } from "@/context/CartContext";
+import { useWishlist } from "@/context/WishlistContext";
 
 const FALLBACK_IMAGE =
   "https://placehold.co/400x300/ECFDF5/059669?text=Fresh+Item";
 
-const HeartIcon = () => (
+const HeartIcon = ({ filled = false }) => (
   <svg
     className="h-3.5 w-3.5"
     viewBox="0 0 24 24"
-    fill="none"
+    fill={filled ? "currentColor" : "none"}
     stroke="currentColor"
     strokeWidth="2"
     strokeLinecap="round"
@@ -33,7 +34,9 @@ const CartIcon = () => (
 
 const ProductCard = ({ product }) => {
   const { addToCart } = useCart();
+  const { toggleWishlist, isWishlisted } = useWishlist();
   const productId = product._id || product.id;
+  const wishlisted = isWishlisted(productId);
   const price = Number(product.price) || 0;
   const discountPrice =
     product.discountPrice != null ? Number(product.discountPrice) : null;
@@ -74,10 +77,20 @@ const ProductCard = ({ product }) => {
             )}
             <button
               type="button"
-              aria-label={`Add ${product.name} to wishlist`}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-slate-500 shadow-sm transition-colors hover:text-rose-500"
+              onClick={() => toggleWishlist(productId)}
+              aria-label={
+                wishlisted
+                  ? `Remove ${product.name} from wishlist`
+                  : `Add ${product.name} to wishlist`
+              }
+              aria-pressed={wishlisted}
+              className={`flex h-7 w-7 items-center justify-center rounded-full bg-white shadow-sm transition-colors ${
+                wishlisted
+                  ? "text-rose-500"
+                  : "text-slate-500 hover:text-rose-500"
+              }`}
             >
-              <HeartIcon />
+              <HeartIcon filled={wishlisted} />
             </button>
           </div>
         </div>

@@ -73,7 +73,7 @@ const Navbar = () => {
       <nav className="flex h-16 w-full items-center justify-between gap-2 px-4 md:h-20 sm:px-6 lg:px-8">
         {/* Logo */}
         <Link href="/" className="flex shrink-0 items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white md:h-10 md:w-10 md:rounded-2xl">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white md:h-10 md:w-10 md:rounded-2xl">
             <svg
               className="h-5 w-5"
               viewBox="0 0 24 24"
@@ -112,12 +112,12 @@ const Navbar = () => {
         </ul>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-3">
+        <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-3">
           {/* Cart */}
           <Link
             href="/dashboard/customer/cart"
             aria-label="Cart"
-            className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-800 transition-colors hover:bg-slate-200 md:h-10 md:w-10"
+            className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-800 transition-colors hover:bg-slate-200 md:h-10 md:w-10"
           >
             <svg
               className="h-5 w-5"
@@ -141,13 +141,13 @@ const Navbar = () => {
             <span className="h-9 w-24 animate-pulse rounded-full bg-slate-100" />
           ) : user ? (
             /* Logged-in Profile Dropdown */
-            <div className="relative">
+            <div className="relative min-w-0">
               <button
                 type="button"
                 onClick={() => setProfileOpen(!profileOpen)}
                 aria-label="Profile menu"
                 aria-expanded={profileOpen}
-                className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1.5 pl-1.5 pr-2.5 transition-colors hover:border-emerald-300 sm:pr-3"
+                className="flex min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-white py-1.5 pl-1.5 pr-2.5 transition-colors hover:border-emerald-300"
               >
                 {user.image ? (
                   <Image
@@ -155,19 +155,19 @@ const Navbar = () => {
                     alt={user.name || "Profile"}
                     width={28}
                     height={28}
-                    className="h-7 w-7 rounded-full object-cover"
+                    className="h-7 w-7 shrink-0 rounded-full object-cover"
                   />
                 ) : (
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-700 text-[11px] font-bold text-white">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-[11px] font-bold text-white">
                     {getInitials(user.name)}
                   </span>
                 )}
 
-                <span className="max-w-[110px] truncate text-sm font-semibold text-slate-800">
+                <span className="hidden max-w-[110px] truncate text-sm font-semibold text-slate-800 sm:inline-block lg:max-w-[140px]">
                   {user.name}
                 </span>
 
-                <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 md:inline-block">
+                <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 lg:inline-block">
                   {roleLabels[role] || "CUSTOMER"}
                 </span>
 
@@ -254,7 +254,7 @@ const Navbar = () => {
             aria-label="Toggle menu"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(!menuOpen)}
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-800 transition-colors hover:bg-slate-200 md:hidden"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-800 transition-colors hover:bg-slate-200 md:hidden"
           >
             {menuOpen ? (
               <svg

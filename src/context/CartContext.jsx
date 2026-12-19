@@ -27,6 +27,8 @@ export const CartProvider = ({ children }) => {
       if (savedCart) {
         const parsedCart = JSON.parse(savedCart);
         if (Array.isArray(parsedCart)) {
+          // One-time hydration from localStorage after mount (avoids SSR mismatch)
+          // eslint-disable-next-line react-hooks/set-state-in-effect
           setCartItems(parsedCart);
         }
       }
@@ -86,8 +88,16 @@ export const CartProvider = ({ children }) => {
     0
   );
 
+  const cartSubtotal = cartItems.reduce(
+    (total, item) =>
+      total + (Number(item.price) || 0) * (Number(item.quantity) || 0),
+    0
+  );
+
   return (
-    <CartContext.Provider value={{ cartItems, cartCount, addToCart }}>
+    <CartContext.Provider
+      value={{ cartItems, cartCount, cartSubtotal, addToCart }}
+    >
       {children}
     </CartContext.Provider>
   );
