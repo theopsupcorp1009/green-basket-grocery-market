@@ -1,5 +1,6 @@
 "use client";
 
+import { authClient } from "@/lib/auth-client";
 import Link from "next/link";
 
 const GoogleIcon = () => (
@@ -39,8 +40,15 @@ const CheckCircleIcon = () => (
 );
 
 const SignUpPage = () => {
-  const handleSignUp = (e) => {
+  const handleSignUp = async(e) => {
     e.preventDefault();
+    
+    const formData = new FormData(e.currentTarget);
+    const userData = Object.fromEntries(formData.entries());
+    const {data, error} = await authClient.signUp.email({
+      ...userData,
+      callbackURL: '/sign-in',
+    })
   };
 
   const handleSignUpWithGoogle = () => {};
@@ -65,6 +73,7 @@ const SignUpPage = () => {
             </label>
             <input
               id="name"
+              name="name"
               type="text"
               placeholder="Alex Rivers"
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
@@ -81,6 +90,7 @@ const SignUpPage = () => {
             <input
               id="email"
               type="email"
+              name="email"
               placeholder="you@example.com"
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
@@ -96,6 +106,7 @@ const SignUpPage = () => {
             <input
               id="photoUrl"
               type="url"
+              name="imageURL"
               placeholder="https://example.com/avatar.jpg"
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
@@ -111,6 +122,7 @@ const SignUpPage = () => {
             <div className="relative">
               <select
                 id="role"
+                name="role"
                 className="w-full appearance-none rounded-xl border border-slate-200 bg-white px-4 py-3 pr-10 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               >
                 <option>Normal User (Customer)</option>
@@ -140,6 +152,7 @@ const SignUpPage = () => {
             <input
               id="password"
               type="password"
+              name="password"
               placeholder="Min 6 chars, 1 uppercase, 1 lowercase"
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
