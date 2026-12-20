@@ -24,30 +24,48 @@ const FeatureProducts = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
-  const loadProducts = async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const response = await fetch(`${API_URL}/products`);
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch products");
-      }
-
-      const data = await response.json();
-      setProducts(Array.isArray(data) ? data : []);
-    } catch {
-      setError("Could not load featured products. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
+
+    const loadProducts = async () => {
+      try {
+        const response = await fetch(`${API_URL}/products`);
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch products");
+        }
+
+        const data = await response.json();
+
+        if (cancelled) return;
+
+        setProducts(Array.isArray(data) ? data : []);
+        setError("");
+      } catch {
+        if (cancelled) return;
+
+        setError("Could not load featured products. Please try again.");
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
     loadProducts();
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setError("");
+    setReloadKey((key) => key + 1);
+  };
 
   const featuredProducts = products.filter((product) => product.isFeatured);
 
@@ -105,7 +123,7 @@ const FeatureProducts = () => {
           <p className="mt-1 text-sm text-rose-600">{error}</p>
           <button
             type="button"
-            onClick={loadProducts}
+            onClick={handleRetry}
             className="mt-4 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
           >
             Try Again

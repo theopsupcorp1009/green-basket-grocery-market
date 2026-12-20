@@ -1,11 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
+import {
+  IMAGE_ACCEPT,
+  MAX_IMAGE_MB,
+  isImgBBImage,
+  uploadImage,
+  validateImageFile,
+} from "@/lib/upload";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+
+const UserIcon = () => (
+  <svg
+    className="h-7 w-7"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21a8 8 0 0 1 16 0" />
+  </svg>
+);
 
 const GoogleIcon = () => (
   <svg className="h-4 w-4" viewBox="0 0 48 48" aria-hidden="true">
@@ -57,6 +81,11 @@ const SignUpPage = () => {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
+  // Optional profile photo: uploaded as a file to imgbb before the account is created
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const photoInputRef = useRef(null);
+
   const passwordChecks = {
     length: formData.password.length >= 6,
     uppercase: /[A-Z]/.test(formData.password),
@@ -69,11 +98,50 @@ const SignUpPage = () => {
     setErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
+  const handlePhotoChange = async (event) => {
+    const file = event.target.files?.[0];
+    // Reset the input so picking the same file again still triggers onChange
+    event.target.value = "";
+
+    if (!file || photoUploading) return;
+
+    setPhotoError("");
+
+    const validationError = validateImageFile(file);
+
+    if (validationError) {
+      setPhotoError(validationError);
+      toast.error(validationError);
+      return;
+    }
+
+    setPhotoUploading(true);
+
+    try {
+      const uploaded = await uploadImage(file, "profile");
+      setFormData((prev) => ({ ...prev, photoUrl: uploaded.url }));
+      toast.success("Profile photo uploaded.");
+    } catch (err) {
+      const message = err?.message || "Photo upload failed. Please try again.";
+      setPhotoError(message);
+      toast.error(message);
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
+
+  const handleRemovePhoto = () => {
+    if (photoUploading) return;
+
+    setFormData((prev) => ({ ...prev, photoUrl: "" }));
+    setPhotoError("");
+    toast.success("Profile photo removed.");
+  };
+
   const validateForm = () => {
     const newErrors = {};
     const name = formData.name.trim();
     const email = formData.email.trim();
-    const photoUrl = formData.photoUrl.trim();
     const password = formData.password;
 
     if (!name) {
@@ -86,11 +154,6 @@ const SignUpPage = () => {
       newErrors.email = "Email address is required.";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       newErrors.email = "Please enter a valid email address.";
-    }
-
-    if (photoUrl && !/^https?:\/\/.+/i.test(photoUrl)) {
-      newErrors.photoUrl =
-        "Enter a valid image URL starting with http:// or https://.";
     }
 
     if (!["customer", "manager"].includes(formData.role)) {
@@ -119,6 +182,11 @@ const SignUpPage = () => {
 
   const handleSignUp = async (e) => {
     e.preventDefault();
+
+    if (photoUploading) {
+      toast.info("Please wait for your photo to finish uploading.");
+      return;
+    }
 
     const validationErrors = validateForm();
     setErrors(validationErrors);
@@ -233,21 +301,80 @@ const SignUpPage = () => {
               htmlFor="photoUrl"
               className="mb-1.5 block text-sm font-medium text-slate-700"
             >
-              Photo URL
+              Profile Photo{" "}
+              <span className="font-normal text-slate-400">(optional)</span>
             </label>
-            <input
-              id="photoUrl"
-              name="photoUrl"
-              type="url"
-              value={formData.photoUrl}
-              onChange={handleChange}
-              placeholder="https://example.com/avatar.jpg"
-              aria-invalid={errors.photoUrl ? "true" : "false"}
-              className={inputClass("photoUrl")}
-            />
-            {errors.photoUrl && (
-              <p className="mt-1 text-xs text-rose-600">{errors.photoUrl}</p>
-            )}
+
+            <div className="flex items-center gap-4">
+              <span className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
+                {formData.photoUrl ? (
+                  <Image
+                    src={formData.photoUrl}
+                    alt="Profile photo preview"
+                    fill
+                    sizes="64px"
+                    unoptimized={isImgBBImage(formData.photoUrl)}
+                    className="object-cover"
+                  />
+                ) : (
+                  <UserIcon />
+                )}
+
+                {photoUploading && (
+                  <span className="absolute inset-0 flex items-center justify-center bg-slate-900/45 text-white">
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                  </span>
+                )}
+              </span>
+
+              <div className="min-w-0">
+                <input
+                  ref={photoInputRef}
+                  id="photoUrl"
+                  name="photoUrl"
+                  type="file"
+                  accept={IMAGE_ACCEPT}
+                  onChange={handlePhotoChange}
+                  disabled={photoUploading}
+                  className="sr-only"
+                />
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    disabled={photoUploading}
+                    className="rounded-xl border border-emerald-200 bg-white px-3.5 py-2 text-xs font-bold text-emerald-700 transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                  >
+                    {photoUploading
+                      ? "Uploading..."
+                      : formData.photoUrl
+                        ? "Change Photo"
+                        : "Upload Photo"}
+                  </button>
+
+                  {formData.photoUrl && !photoUploading && (
+                    <button
+                      type="button"
+                      onClick={handleRemovePhoto}
+                      className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+
+                <p className="mt-1.5 text-xs text-slate-500">
+                  JPG, PNG, WEBP or GIF, up to {MAX_IMAGE_MB} MB.
+                </p>
+
+                {photoError && (
+                  <p role="alert" className="mt-1 text-xs text-rose-600">
+                    {photoError}
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
 
           <div>
@@ -344,7 +471,7 @@ const SignUpPage = () => {
 
           <button
             type="submit"
-            disabled={loading || googleLoading}
+            disabled={loading || googleLoading || photoUploading}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading && (

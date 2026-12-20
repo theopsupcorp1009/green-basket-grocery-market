@@ -1,3 +1,7 @@
+"use client";
+
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import CategoryStrip from "@/components/home/CategoryStrip";
 import FeaturedStores from "@/components/home/FeaturedStores";
 import FeatureProducts from "@/components/home/FeatureProducts";
@@ -16,6 +20,7 @@ export default function Home() {
    <WhyChooseUs/>
    <FeaturedStores/>
    <HowItWorks/>
+   <ToastContainer position="top-center" autoClose={1000} />
    </>
   );
 }

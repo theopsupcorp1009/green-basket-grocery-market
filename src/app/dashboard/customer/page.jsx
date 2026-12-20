@@ -8,34 +8,17 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import StatCard from "@/components/dashboard/StatCard";
 import OrderStatusBadge from "@/components/dashboard/OrderStatusBadge";
+import {
+  formatCount,
+  formatCurrency,
+  formatOrderDate,
+  formatOrderNumber,
+} from "@/lib/format";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const FALLBACK_IMAGE =
   "https://placehold.co/400x300/ECFDF5/059669?text=Fresh+Item";
 const CART_PREVIEW_LIMIT = 3;
-
-const currencyFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-});
-
-const formatCurrency = (value) =>
-  currencyFormatter.format(Number(value) || 0);
-
-const formatCount = (value) => (Number(value) || 0).toLocaleString("en-US");
-
-const formatOrderDate = (value) => {
-  if (!value) return "—";
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-};
 
 const percentOfOrders = (count, totalOrders) => {
   if (!totalOrders) return 0;
@@ -589,7 +572,7 @@ const CustomerOverviewPage = () => {
                         className="transition-colors hover:bg-slate-50/70"
                       >
                         <td className="whitespace-nowrap px-5 py-4 font-bold text-slate-900 sm:px-6">
-                          #{order.orderNumber || "—"}
+                          {formatOrderNumber(order.orderNumber)}
                         </td>
                         <td className="px-4 py-4">
                           <div className="flex items-center gap-2.5">

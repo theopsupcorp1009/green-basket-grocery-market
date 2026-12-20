@@ -1,4 +1,10 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
+import { toast } from "react-toastify";
+import { globalToastOptions } from "@/lib/toast";
+import { isValidEmail } from "@/lib/validation";
 
 const quickLinks = [
   { label: "Home", href: "/" },
@@ -14,6 +20,33 @@ const supportItems = [
 ];
 
 const Footer = () => {
+  const [email, setEmail] = useState("");
+
+  const handleJoinDeals = (event) => {
+    event.preventDefault();
+
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail) {
+      toast.error(
+        "Please enter your email address to join weekly deals.",
+        globalToastOptions
+      );
+      return;
+    }
+
+    if (!isValidEmail(trimmedEmail)) {
+      toast.error("Please enter a valid email address.", globalToastOptions);
+      return;
+    }
+
+    toast.success(
+      "You're subscribed! Weekly deals are on their way.",
+      globalToastOptions
+    );
+    setEmail("");
+  };
+
   return (
     <footer className="w-full bg-slate-900 text-white">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -142,20 +175,26 @@ const Footer = () => {
             <p className="mt-4 text-sm text-slate-400">
               Get fresh discounts from partner stores.
             </p>
-            <div className="mt-4 flex items-center gap-2">
+            <form
+              onSubmit={handleJoinDeals}
+              noValidate
+              className="mt-4 flex items-center gap-2"
+            >
               <input
                 type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
                 placeholder="Your email..."
                 aria-label="Your email"
                 className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
               />
               <button
-                type="button"
-                className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                type="submit"
+                className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
               >
                 Join
               </button>
-            </div>
+            </form>
           </div>
         </div>
 

@@ -3,7 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import { authClient } from "@/lib/auth-client";
+import { globalToastOptions } from "@/lib/toast";
+import { isImgBBImage } from "@/lib/upload";
 import { useCart } from "@/context/CartContext";
 import Image from "next/image";
 
@@ -59,13 +62,27 @@ const Navbar = () => {
     setMenuOpen(false);
     setProfileOpen(false);
 
-    await authClient.signOut({
-      fetchOptions: {
-        onSuccess: () => {
-          router.push("/sign-in");
+    try {
+      await authClient.signOut({
+        fetchOptions: {
+          onSuccess: () => {
+            toast.success("Signed out successfully.", globalToastOptions);
+            router.push("/sign-in");
+          },
+          onError: () => {
+            toast.error(
+              "Could not sign you out. Please try again.",
+              globalToastOptions
+            );
+          },
         },
-      },
-    });
+      });
+    } catch {
+      toast.error(
+        "Could not sign you out. Please try again.",
+        globalToastOptions
+      );
+    }
   };
 
   return (
@@ -155,6 +172,7 @@ const Navbar = () => {
                     alt={user.name || "Profile"}
                     width={28}
                     height={28}
+                    unoptimized={isImgBBImage(user.image)}
                     className="h-7 w-7 shrink-0 rounded-full object-cover"
                   />
                 ) : (

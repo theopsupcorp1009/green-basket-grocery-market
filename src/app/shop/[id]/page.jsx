@@ -4,8 +4,11 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
 import { useCart } from "@/context/CartContext";
+import { isImgBBImage } from "@/lib/upload";
 import ProductCard from "@/components/shop/ProductCard";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -35,6 +38,21 @@ const StarIcon = () => (
 const CartIcon = () => (
   <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
     <path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM3 2h2.2c.4 0 .8.3.9.7L6.4 4H21a1 1 0 0 1 1 1.2l-1.6 8.1a2 2 0 0 1-2 1.7H8.4a2 2 0 0 1-2-1.6L4.1 4H3V2Z" />
+  </svg>
+);
+
+const CheckIcon = () => (
+  <svg
+    className="h-4 w-4"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
   </svg>
 );
 
@@ -82,7 +100,7 @@ const ProductDetails = () => {
   const id = params?.id;
   const pathname = usePathname();
   const router = useRouter();
-  const { addToCart } = useCart();
+  const { addToCart, cartItems } = useCart();
 
   const { data: session, isPending } = authClient.useSession();
   const user = session?.user;
@@ -90,32 +108,49 @@ const ProductDetails = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [added, setAdded] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const loadProducts = async () => {
+  // Fetch the catalogue in the background; the skeleton shows on first mount
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadProducts = async () => {
+      try {
+        const response = await fetch(`${API_URL}/products`);
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch products");
+        }
+
+        const data = await response.json();
+
+        if (cancelled) return;
+
+        setProducts(Array.isArray(data) ? data : []);
+        setError("");
+      } catch {
+        if (cancelled) return;
+
+        setError("Could not load product details. Please try again.");
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadProducts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, reloadKey]);
+
+  const handleRetry = () => {
     setLoading(true);
     setError("");
-    setAdded(false);
-
-    try {
-      const response = await fetch(`${API_URL}/products`);
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch products");
-      }
-
-      const data = await response.json();
-      setProducts(Array.isArray(data) ? data : []);
-    } catch {
-      setError("Could not load product details. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+    setReloadKey((key) => key + 1);
   };
-
-  useEffect(() => {
-    loadProducts();
-  }, [id]);
 
   // Redirect guests to login first, then bring them back to this product
   useEffect(() => {
@@ -150,7 +185,7 @@ const ProductDetails = () => {
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
-            onClick={loadProducts}
+            onClick={handleRetry}
             className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
           >
             Try Again
@@ -194,6 +229,7 @@ const ProductDetails = () => {
   }
 
   const productId = product._id || product.id;
+  const inCart = cartItems.some((item) => String(item._id) === String(productId));
   const price = Number(product.price) || 0;
   const discountPrice =
     product.discountPrice != null ? Number(product.discountPrice) : null;
@@ -218,12 +254,6 @@ const ProductDetails = () => {
     )
     .slice(0, 4);
 
-  const handleAddToCart = () => {
-    addToCart(product);
-    setAdded(true);
-    setTimeout(() => setAdded(false), 1500);
-  };
-
   const availabilityClass = !inStock
     ? "bg-rose-100 text-rose-700"
     : lowStock
@@ -235,6 +265,23 @@ const ProductDetails = () => {
     : lowStock
       ? `Only ${stock} left`
       : "In Stock";
+
+  const handleAddToCart = () => {
+    if (!inStock) {
+      toast.error(`${product.name} is out of stock.`);
+      return;
+    }
+
+    if (inCart) {
+      toast.info(
+        `${product.name} is already in your cart. Adjust the quantity from the cart page.`
+      );
+      return;
+    }
+
+    addToCart(product);
+    toast.success(`${product.name} added to cart.`);
+  };
 
   return (
     <div className="min-h-screen w-full bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
@@ -258,6 +305,7 @@ const ProductDetails = () => {
               fill
               priority
               sizes="(max-width: 1024px) 100vw, 50vw"
+              unoptimized={isImgBBImage(product.image)}
               className="object-cover"
             />
 
@@ -381,13 +429,24 @@ const ProductDetails = () => {
               <button
                 type="button"
                 onClick={handleAddToCart}
-                disabled={!inStock}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none"
+                disabled={!inStock || inCart}
+                title={
+                  inCart && inStock
+                    ? "Already in your cart. Adjust the quantity from the cart page."
+                    : undefined
+                }
+                className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 ${
+                  !inStock
+                    ? "cursor-not-allowed bg-slate-200 text-slate-500"
+                    : inCart
+                      ? "cursor-default bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200"
+                      : "bg-emerald-600 text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700"
+                }`}
               >
-                <CartIcon />
+                {inCart && inStock ? <CheckIcon /> : <CartIcon />}
                 {!inStock
                   ? "Out of Stock"
-                  : added
+                  : inCart
                     ? "Added to Cart"
                     : "Add to Cart"}
               </button>
@@ -435,6 +494,7 @@ const ProductDetails = () => {
           </section>
         )}
       </div>
+      <ToastContainer position="top-center" autoClose={1000} />
     </div>
   );
 };

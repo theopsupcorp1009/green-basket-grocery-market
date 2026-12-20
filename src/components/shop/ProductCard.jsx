@@ -1,7 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
+import { toast } from "react-toastify";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
+import { isImgBBImage } from "@/lib/upload";
 
 const FALLBACK_IMAGE =
   "https://placehold.co/400x300/ECFDF5/059669?text=Fresh+Item";
@@ -32,10 +34,26 @@ const CartIcon = () => (
   </svg>
 );
 
+const CheckIcon = () => (
+  <svg
+    className="h-4 w-4"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </svg>
+);
+
 const ProductCard = ({ product }) => {
-  const { addToCart } = useCart();
+  const { addToCart, cartItems } = useCart();
   const { toggleWishlist, isWishlisted } = useWishlist();
   const productId = product._id || product.id;
+  const inCart = cartItems.some((item) => String(item._id) === String(productId));
   const wishlisted = isWishlisted(productId);
   const price = Number(product.price) || 0;
   const discountPrice =
@@ -50,6 +68,33 @@ const ProductCard = ({ product }) => {
   const inStock = stock > 0;
   const lowStock = inStock && stock <= 5;
 
+  const handleAddToCart = () => {
+    if (!inStock) {
+      toast.error(`${product.name} is out of stock.`);
+      return;
+    }
+
+    if (inCart) {
+      toast.info(
+        `${product.name} is already in your cart. Adjust the quantity from the cart page.`
+      );
+      return;
+    }
+
+    addToCart(product);
+    toast.success(`${product.name} added to cart.`);
+  };
+
+  const handleToggleWishlist = () => {
+    toggleWishlist(productId);
+
+    if (wishlisted) {
+      toast.success(`${product.name} removed from wishlist.`);
+    } else {
+      toast.success(`${product.name} added to wishlist.`);
+    }
+  };
+
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
       {/* Image */}
@@ -60,6 +105,7 @@ const ProductCard = ({ product }) => {
             alt={product.name}
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+            unoptimized={isImgBBImage(product.image)}
             className="object-cover transition-transform duration-500 group-hover:scale-105"
           />
         </Link>
@@ -77,7 +123,7 @@ const ProductCard = ({ product }) => {
             )}
             <button
               type="button"
-              onClick={() => toggleWishlist(productId)}
+              onClick={handleToggleWishlist}
               aria-label={
                 wishlisted
                   ? `Remove ${product.name} from wishlist`
@@ -162,12 +208,23 @@ const ProductCard = ({ product }) => {
 
         <button
           type="button"
-          onClick={() => addToCart(product)}
-          disabled={!inStock}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+          onClick={handleAddToCart}
+          disabled={!inStock || inCart}
+          title={
+            inCart && inStock
+              ? "Already in your cart. Adjust the quantity from the cart page."
+              : undefined
+          }
+          className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 ${
+            !inStock
+              ? "cursor-not-allowed bg-slate-200 text-slate-500"
+              : inCart
+                ? "cursor-default bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200"
+                : "bg-emerald-600 text-white hover:bg-emerald-700"
+          }`}
         >
-          <CartIcon />
-          {inStock ? "Add to Cart" : "Out of Stock"}
+          {inCart && inStock ? <CheckIcon /> : <CartIcon />}
+          {!inStock ? "Out of Stock" : inCart ? "Added to Cart" : "Add to Cart"}
         </button>
       </div>
     </article>

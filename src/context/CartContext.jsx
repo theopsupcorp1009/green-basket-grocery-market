@@ -53,12 +53,14 @@ export const CartProvider = ({ children }) => {
     setCartItems((prevItems) => {
       const existingItem = prevItems.find((item) => item._id === productId);
 
+      // A product can only be added to the cart once. Its quantity is adjusted
+      // from the cart page, so keep the existing quantity and only refresh the
+      // latest price/stock from the product listing.
       if (existingItem) {
         return prevItems.map((item) =>
           item._id === productId
             ? {
                 ...item,
-                quantity: Math.min(item.quantity + 1, stock),
                 price: getProductPrice(product),
                 stock,
               }
@@ -83,6 +85,46 @@ export const CartProvider = ({ children }) => {
     });
   };
 
+  const increaseQuantity = (productId) => {
+    setCartItems((prevItems) =>
+      prevItems.map((item) => {
+        if (item._id !== productId) return item;
+
+        const stock = Number(item.stock);
+        const maxQuantity = Number.isFinite(stock) && stock > 0 ? stock : 99;
+        const currentQuantity = Number(item.quantity) || 1;
+
+        return {
+          ...item,
+          quantity: Math.min(currentQuantity + 1, maxQuantity),
+        };
+      })
+    );
+  };
+
+  const decreaseQuantity = (productId) => {
+    setCartItems((prevItems) =>
+      prevItems.map((item) =>
+        item._id === productId
+          ? {
+              ...item,
+              quantity: Math.max(1, (Number(item.quantity) || 1) - 1),
+            }
+          : item
+      )
+    );
+  };
+
+  const removeFromCart = (productId) => {
+    setCartItems((prevItems) =>
+      prevItems.filter((item) => item._id !== productId)
+    );
+  };
+
+  const clearCart = () => {
+    setCartItems([]);
+  };
+
   const cartCount = cartItems.reduce(
     (total, item) => total + item.quantity,
     0
@@ -96,7 +138,16 @@ export const CartProvider = ({ children }) => {
 
   return (
     <CartContext.Provider
-      value={{ cartItems, cartCount, cartSubtotal, addToCart }}
+      value={{
+        cartItems,
+        cartCount,
+        cartSubtotal,
+        addToCart,
+        increaseQuantity,
+        decreaseQuantity,
+        removeFromCart,
+        clearCart,
+      }}
     >
       {children}
     </CartContext.Provider>

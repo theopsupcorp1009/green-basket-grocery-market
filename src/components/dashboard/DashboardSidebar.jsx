@@ -1,9 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
+import { isImgBBImage } from "@/lib/upload";
 
 const roleLabels = {
   admin: "ADMIN",
@@ -172,8 +174,19 @@ const DashboardSidebar = ({ user, role }) => {
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         {/* Profile Header */}
         <div className="flex items-center gap-3 bg-slate-900 p-5">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-base font-bold text-white">
-            {getInitials(user?.name)}
+          <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-emerald-600 text-base font-bold text-white">
+            {user?.image ? (
+              <Image
+                src={user.image}
+                alt={user.name || "Profile"}
+                fill
+                sizes="48px"
+                unoptimized={isImgBBImage(user.image)}
+                className="object-cover"
+              />
+            ) : (
+              getInitials(user?.name)
+            )}
           </span>
           <div className="min-w-0">
             <p className="truncate text-base font-bold text-white">

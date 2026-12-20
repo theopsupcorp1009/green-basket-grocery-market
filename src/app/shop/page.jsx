@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import ProductCard from "@/components/shop/ProductCard";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -74,29 +76,49 @@ const ShopPage = () => {
   const [sortBy, setSortBy] = useState("discount");
   const [page, setPage] = useState(1);
 
-  const loadProducts = async () => {
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // Fetch the catalogue in the background; the skeleton shows on first mount
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadProducts = async () => {
+      try {
+        const response = await fetch(`${API_URL}/products`);
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch products");
+        }
+
+        const data = await response.json();
+
+        if (cancelled) return;
+
+        setProducts(Array.isArray(data) ? data : []);
+        setError("");
+      } catch {
+        if (cancelled) return;
+
+        setError("Could not load products. Please try again.");
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadProducts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const handleRetry = () => {
     setLoading(true);
     setError("");
-
-    try {
-      const response = await fetch(`${API_URL}/products`);
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch products");
-      }
-
-      const data = await response.json();
-      setProducts(Array.isArray(data) ? data : []);
-    } catch {
-      setError("Could not load products. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+    setReloadKey((key) => key + 1);
   };
-
-  useEffect(() => {
-    loadProducts();
-  }, []);
 
   // Build category list from products, keeping a clean storefront order
   const categories = [
@@ -333,7 +355,7 @@ const ShopPage = () => {
             <p className="mt-1 text-sm text-rose-600">{error}</p>
             <button
               type="button"
-              onClick={loadProducts}
+              onClick={handleRetry}
               className="mt-4 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
             >
               Try Again
@@ -412,6 +434,7 @@ const ShopPage = () => {
           </div>
         )}
       </section>
+      <ToastContainer position="top-center" autoClose={1000} />
     </div>
   );
 };
