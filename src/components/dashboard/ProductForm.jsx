@@ -1,0 +1,785 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import { authClient } from "@/lib/auth-client";
+import { ErrorState, PageHeader } from "@/components/dashboard/States";
+import {
+  ChevronDownIcon,
+  SpinnerIcon,
+  UploadIcon,
+} from "@/components/dashboard/icons";
+import {
+  PRODUCT_CATEGORIES,
+  PRODUCT_FIELD_ORDER,
+  toFormNumber,
+  validateProductForm,
+} from "@/lib/productRules";
+import {
+  IMAGE_ACCEPT,
+  MAX_IMAGE_MB,
+  isImgBBImage,
+  uploadImage,
+  validateImageFile,
+} from "@/lib/upload";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+// Same defaults as the Add Product design so the manager only fills in the rest.
+const EMPTY_FORM = {
+  name: "",
+  category: "Vegetables",
+  price: "",
+  discountPrice: "",
+  unit: "500g",
+  stock: "20",
+  image: "",
+  description: "",
+};
+
+const EMPTY_ERRORS = {
+  name: "",
+  category: "",
+  price: "",
+  discountPrice: "",
+  unit: "",
+  stock: "",
+  image: "",
+  description: "",
+};
+
+const inputClass = (hasError) =>
+  `w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
+    hasError
+      ? "border-rose-300 bg-rose-50/40 focus:border-rose-400 focus:ring-rose-500/20"
+      : "border-slate-200 bg-white focus:border-emerald-500 focus:ring-emerald-500/20"
+  }`;
+
+const FieldError = ({ id, message }) =>
+  message ? (
+    <p id={id} className="mt-1.5 text-xs text-rose-600">
+      {message}
+    </p>
+  ) : null;
+
+const FormSkeleton = () => (
+  <div className="mt-6 animate-pulse rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+      {Array.from({ length: 6 }).map((_, index) => (
+        <div key={index} className="space-y-2">
+          <div className="h-3.5 w-24 rounded-full bg-slate-200" />
+          <div className="h-11 w-full rounded-xl bg-slate-100" />
+        </div>
+      ))}
+    </div>
+    <div className="mt-5 h-40 rounded-2xl bg-slate-100" />
+    <div className="mt-5 h-24 rounded-xl bg-slate-100" />
+    <div className="mt-6 flex gap-3 border-t border-slate-100 pt-5">
+      <div className="h-11 w-36 rounded-xl bg-slate-200" />
+      <div className="h-11 w-24 rounded-xl bg-slate-100" />
+    </div>
+  </div>
+);
+
+// Shared Add / Edit Product form for store managers.
+// The product image is uploaded as a real file to imgbb through our API.
+const ProductForm = ({ mode = "add", productId = "" }) => {
+  const router = useRouter();
+  const isEdit = mode === "edit";
+
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const userId = session?.user?.id;
+
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [fieldErrors, setFieldErrors] = useState(EMPTY_ERRORS);
+  const [submitError, setSubmitError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const [storeName, setStoreName] = useState("");
+  const [categories, setCategories] = useState(PRODUCT_CATEGORIES);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [missingProduct, setMissingProduct] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // Product image upload state
+  const [imagePreview, setImagePreview] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageError, setImageError] = useState("");
+  const imageInputRef = useRef(null);
+
+  // Load the manager's store (and the product when editing)
+  useEffect(() => {
+    if (sessionPending || !userId) return;
+
+    const controller = new AbortController();
+    const isRetry = reloadKey > 0;
+
+    const loadFormContext = async () => {
+      setLoading(true);
+      setLoadError("");
+      setMissingProduct(false);
+
+      try {
+        const response = await fetch(
+          `${API_URL}/api/manager/products?managerId=${encodeURIComponent(
+            userId
+          )}`,
+          { signal: controller.signal }
+        );
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(data?.message || "Failed to load store details");
+        }
+
+        setStoreName(data?.store?.storeName || "");
+        setCategories(
+          Array.isArray(data?.categories) && data.categories.length > 0
+            ? data.categories
+            : PRODUCT_CATEGORIES
+        );
+
+        if (isEdit) {
+          const storeProducts = Array.isArray(data?.products)
+            ? data.products
+            : [];
+          const existing = storeProducts.find(
+            (item) => String(item._id) === String(productId)
+          );
+
+          if (!existing) {
+            setMissingProduct(true);
+            return;
+          }
+
+          setForm({
+            name: existing.name || "",
+            category: existing.category || "Vegetables",
+            price: toFormNumber(existing.price),
+            discountPrice: toFormNumber(existing.discountPrice),
+            unit: existing.unit || "",
+            stock: toFormNumber(existing.stock),
+            image: existing.image || "",
+            description: existing.description || "",
+          });
+          setFieldErrors(EMPTY_ERRORS);
+
+          if (isRetry) {
+            toast.success("Product details refreshed.");
+          }
+        } else if (isRetry) {
+          toast.success("Store details refreshed.");
+        }
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+
+        const message =
+          err instanceof TypeError
+            ? "Could not reach the server. Please try again."
+            : err?.message ||
+              "Could not load the product form. Please try again.";
+
+        setLoadError(message);
+        toast.error(message);
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadFormContext();
+
+    return () => controller.abort();
+  }, [userId, sessionPending, isEdit, productId, reloadKey]);
+
+  const updateField = (field) => (event) => {
+    const { value } = event.target;
+
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setFieldErrors((prev) => (prev[field] ? { ...prev, [field]: "" } : prev));
+    setSubmitError("");
+  };
+
+  const handleImageChange = async (event) => {
+    const file = event.target.files?.[0];
+    // Reset the input so choosing the same file again still triggers onChange
+    event.target.value = "";
+
+    if (!file || uploadingImage) return;
+
+    setImageError("");
+
+    const validationError = validateImageFile(file);
+
+    if (validationError) {
+      setImageError(validationError);
+      toast.error(validationError);
+      return;
+    }
+
+    // Show the chosen file instantly while it uploads to imgbb
+    const previewUrl = URL.createObjectURL(file);
+    setImagePreview(previewUrl);
+    setUploadingImage(true);
+
+    try {
+      const uploaded = await uploadImage(file, "product");
+
+      setForm((prev) => ({ ...prev, image: uploaded.url }));
+      setFieldErrors((prev) => ({ ...prev, image: "" }));
+      setImageError("");
+      toast.success("Product image uploaded successfully.");
+    } catch (err) {
+      const message =
+        err?.message || "Image upload failed. Please try again.";
+      setImageError(message);
+      toast.error(message);
+    } finally {
+      URL.revokeObjectURL(previewUrl);
+      setImagePreview("");
+      setUploadingImage(false);
+    }
+  };
+
+  const handleRemoveImage = () => {
+    if (uploadingImage || saving) return;
+    if (!form.image && !imagePreview) return;
+
+    setForm((prev) => ({ ...prev, image: "" }));
+    setImageError("");
+    toast.info("Product image removed. Upload a new one before saving.");
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    if (saving || uploadingImage) return;
+
+    setSubmitError("");
+
+    if (!userId) {
+      const message = "Your session has expired. Please sign in again.";
+      setSubmitError(message);
+      toast.error(message);
+      return;
+    }
+
+    const errors = validateProductForm(form);
+    setFieldErrors(errors);
+
+    const firstInvalid = PRODUCT_FIELD_ORDER.find((field) => errors[field]);
+
+    if (firstInvalid) {
+      toast.error(errors[firstInvalid]);
+      const targetId =
+        firstInvalid === "image"
+          ? "product-image-upload"
+          : `product-${firstInvalid}`;
+      document.getElementById(targetId)?.focus();
+      return;
+    }
+
+    setSaving(true);
+
+    const payload = {
+      managerId: userId,
+      name: form.name.trim(),
+      category: form.category,
+      price: form.price.trim(),
+      discountPrice: form.discountPrice.trim(),
+      unit: form.unit.trim(),
+      stock: form.stock.trim(),
+      image: form.image.trim(),
+      description: form.description.trim(),
+    };
+
+    try {
+      const response = await fetch(
+        isEdit
+          ? `${API_URL}/api/products/${encodeURIComponent(productId)}`
+          : `${API_URL}/api/products`,
+        {
+          method: isEdit ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || !data?.product) {
+        const message =
+          data?.message ||
+          `Could not ${isEdit ? "update" : "add"} the product. Please try again.`;
+        setSubmitError(message);
+        toast.error(message);
+        return;
+      }
+
+      toast.success(
+        data.message ||
+          (isEdit
+            ? "Product updated successfully."
+            : "Product added successfully.")
+      );
+      router.push("/dashboard/manager/my-store");
+    } catch {
+      const message = "Could not reach the server. Please try again.";
+      setSubmitError(message);
+      toast.error(message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const heading = isEdit ? "Edit Product" : "Add Product";
+  const submitLabel = isEdit ? "Save Changes" : "Add Product";
+  const busy = saving || uploadingImage;
+  // Stay on the skeleton until the session and the store details are ready
+  const showSkeleton = (sessionPending || !userId || loading) && !loadError && !missingProduct;
+  const showForm = Boolean(userId) && !sessionPending && !loading && !loadError && !missingProduct;
+  const previewSrc = imagePreview || form.image;
+  const imageMessage = imageError || fieldErrors.image;
+  const categoryOptions =
+    form.category && !categories.includes(form.category)
+      ? [form.category, ...categories]
+      : categories;
+
+  return (
+    <div className="w-full">
+      <PageHeader
+        title={heading}
+        subtitle={
+          storeName ? (
+            <>
+              Store:{" "}
+              <span className="font-semibold text-slate-700">{storeName}</span>
+            </>
+          ) : (
+            "Fill in the details below to update your store catalog."
+          )
+        }
+      />
+
+      {loadError && !loading && (
+        <ErrorState
+          message={loadError}
+          onRetry={() => setReloadKey((key) => key + 1)}
+        />
+      )}
+
+      {missingProduct && !loading && !loadError && (
+        <ErrorState
+          title="Product not found"
+          message="This product doesn't exist in your store. It may have been deleted or belong to a different store."
+        >
+          <Link
+            href="/dashboard/manager/my-store"
+            className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+          >
+            Back to My Store
+          </Link>
+        </ErrorState>
+      )}
+
+      {showSkeleton && <FormSkeleton />}
+
+      {showForm && (
+          <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+            <form onSubmit={handleSubmit} noValidate>
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                {/* Product Name */}
+                <div>
+                  <label
+                    htmlFor="product-name"
+                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                  >
+                    Product Name
+                  </label>
+                  <input
+                    id="product-name"
+                    name="name"
+                    type="text"
+                    autoComplete="off"
+                    maxLength={100}
+                    value={form.name}
+                    onChange={updateField("name")}
+                    placeholder="e.g. Organic Honeycrisp Apples"
+                    aria-invalid={fieldErrors.name ? "true" : "false"}
+                    aria-describedby={
+                      fieldErrors.name ? "product-name-error" : undefined
+                    }
+                    className={inputClass(Boolean(fieldErrors.name))}
+                  />
+                  <FieldError
+                    id="product-name-error"
+                    message={fieldErrors.name}
+                  />
+                </div>
+
+                {/* Category */}
+                <div>
+                  <label
+                    htmlFor="product-category"
+                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                  >
+                    Category
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="product-category"
+                      name="category"
+                      value={form.category}
+                      onChange={updateField("category")}
+                      aria-invalid={fieldErrors.category ? "true" : "false"}
+                      aria-describedby={
+                        fieldErrors.category
+                          ? "product-category-error"
+                          : undefined
+                      }
+                      className={`${inputClass(
+                        Boolean(fieldErrors.category)
+                      )} cursor-pointer appearance-none pr-10`}
+                    >
+                      {categoryOptions.map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDownIcon className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  </div>
+                  <FieldError
+                    id="product-category-error"
+                    message={fieldErrors.category}
+                  />
+                </div>
+
+                {/* Regular Price */}
+                <div>
+                  <label
+                    htmlFor="product-price"
+                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                  >
+                    Regular Price ($)
+                  </label>
+                  <input
+                    id="product-price"
+                    name="price"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={form.price}
+                    onChange={updateField("price")}
+                    placeholder="0.00"
+                    aria-invalid={fieldErrors.price ? "true" : "false"}
+                    aria-describedby={
+                      fieldErrors.price ? "product-price-error" : undefined
+                    }
+                    className={inputClass(Boolean(fieldErrors.price))}
+                  />
+                  <FieldError
+                    id="product-price-error"
+                    message={fieldErrors.price}
+                  />
+                </div>
+
+                {/* Discount Price */}
+                <div>
+                  <label
+                    htmlFor="product-discountPrice"
+                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                  >
+                    Discount Price ($ optional)
+                  </label>
+                  <input
+                    id="product-discountPrice"
+                    name="discountPrice"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={form.discountPrice}
+                    onChange={updateField("discountPrice")}
+                    placeholder="Optional"
+                    aria-invalid={
+                      fieldErrors.discountPrice ? "true" : "false"
+                    }
+                    aria-describedby={
+                      fieldErrors.discountPrice
+                        ? "product-discountPrice-error"
+                        : undefined
+                    }
+                    className={inputClass(Boolean(fieldErrors.discountPrice))}
+                  />
+                  <FieldError
+                    id="product-discountPrice-error"
+                    message={fieldErrors.discountPrice}
+                  />
+                </div>
+
+                {/* Unit */}
+                <div>
+                  <label
+                    htmlFor="product-unit"
+                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                  >
+                    Unit
+                  </label>
+                  <input
+                    id="product-unit"
+                    name="unit"
+                    type="text"
+                    autoComplete="off"
+                    maxLength={20}
+                    value={form.unit}
+                    onChange={updateField("unit")}
+                    placeholder="e.g. 500g, 1kg, 12 pcs"
+                    aria-invalid={fieldErrors.unit ? "true" : "false"}
+                    aria-describedby={
+                      fieldErrors.unit ? "product-unit-error" : undefined
+                    }
+                    className={inputClass(Boolean(fieldErrors.unit))}
+                  />
+                  <FieldError
+                    id="product-unit-error"
+                    message={fieldErrors.unit}
+                  />
+                </div>
+
+                {/* Stock Quantity */}
+                <div>
+                  <label
+                    htmlFor="product-stock"
+                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                  >
+                    Stock Quantity
+                  </label>
+                  <input
+                    id="product-stock"
+                    name="stock"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={form.stock}
+                    onChange={updateField("stock")}
+                    placeholder="0"
+                    aria-invalid={fieldErrors.stock ? "true" : "false"}
+                    aria-describedby={
+                      fieldErrors.stock ? "product-stock-error" : undefined
+                    }
+                    className={inputClass(Boolean(fieldErrors.stock))}
+                  />
+                  <FieldError
+                    id="product-stock-error"
+                    message={fieldErrors.stock}
+                  />
+                </div>
+
+                {/* Product Image (real file upload to imgbb) */}
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="product-image"
+                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                  >
+                    Product Image
+                  </label>
+                  <input
+                    ref={imageInputRef}
+                    id="product-image"
+                    name="image"
+                    type="file"
+                    accept={IMAGE_ACCEPT}
+                    onChange={handleImageChange}
+                    disabled={busy}
+                    className="sr-only"
+                    aria-describedby={
+                      imageMessage ? "product-image-error" : "product-image-help"
+                    }
+                  />
+
+                  <div
+                    className={`flex flex-col gap-4 rounded-2xl border border-dashed p-4 sm:flex-row sm:items-center sm:p-5 ${
+                      imageMessage
+                        ? "border-rose-300 bg-rose-50/40"
+                        : "border-slate-300 bg-slate-50/60"
+                    }`}
+                  >
+                    <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                      {previewSrc ? (
+                        <Image
+                          src={previewSrc}
+                          alt="Product image preview"
+                          fill
+                          sizes="112px"
+                          unoptimized={
+                            Boolean(imagePreview) ||
+                            isImgBBImage(previewSrc)
+                          }
+                          className="object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-slate-400">
+                          <UploadIcon className="h-6 w-6" />
+                          <span className="text-[11px] font-medium">
+                            No image yet
+                          </span>
+                        </span>
+                      )}
+
+                      {uploadingImage && (
+                        <span className="absolute inset-0 flex items-center justify-center bg-slate-900/45 text-white">
+                          <SpinnerIcon className="h-6 w-6" />
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          id="product-image-upload"
+                          onClick={() => imageInputRef.current?.click()}
+                          disabled={busy}
+                          className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-sm font-bold text-emerald-700 shadow-sm transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                        >
+                          {uploadingImage ? (
+                            <SpinnerIcon />
+                          ) : (
+                            <UploadIcon />
+                          )}
+                          {uploadingImage
+                            ? "Uploading..."
+                            : previewSrc
+                              ? "Change Image"
+                              : "Upload Image"}
+                        </button>
+
+                        {previewSrc && !uploadingImage && (
+                          <button
+                            type="button"
+                            onClick={handleRemoveImage}
+                            disabled={saving}
+                            className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+
+                      {imageMessage ? (
+                        <p
+                          id="product-image-error"
+                          role="alert"
+                          className="mt-2 text-xs font-medium text-rose-600"
+                        >
+                          {imageMessage}
+                        </p>
+                      ) : (
+                        <p
+                          id="product-image-help"
+                          className="mt-2 text-xs text-slate-500"
+                        >
+                          Upload a real image file — JPG, PNG, WEBP or GIF, up
+                          to {MAX_IMAGE_MB} MB. The picture is stored on imgbb
+                          and shown to customers right after saving.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Description */}
+                <div className="sm:col-span-2">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="product-description"
+                      className="text-sm font-medium text-slate-700"
+                    >
+                      Description
+                    </label>
+                    <span className="text-[11px] text-slate-400">
+                      {form.description.trim().length}/600
+                    </span>
+                  </div>
+                  <textarea
+                    id="product-description"
+                    name="description"
+                    rows={4}
+                    maxLength={600}
+                    value={form.description}
+                    onChange={updateField("description")}
+                    placeholder="Describe the product, freshness, origin or size."
+                    aria-invalid={fieldErrors.description ? "true" : "false"}
+                    aria-describedby={
+                      fieldErrors.description
+                        ? "product-description-error"
+                        : undefined
+                    }
+                    className={`${inputClass(
+                      Boolean(fieldErrors.description)
+                    )} resize-y`}
+                  />
+                  <FieldError
+                    id="product-description-error"
+                    message={fieldErrors.description}
+                  />
+                </div>
+              </div>
+
+              {submitError && (
+                <p
+                  role="alert"
+                  className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
+                >
+                  {submitError}
+                </p>
+              )}
+
+              <div className="mt-6 flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center">
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 sm:min-w-36"
+                >
+                  {saving ? (
+                    <>
+                      <SpinnerIcon />
+                      Saving...
+                    </>
+                  ) : uploadingImage ? (
+                    <>
+                      <SpinnerIcon />
+                      Uploading image...
+                    </>
+                  ) : (
+                    submitLabel
+                  )}
+                </button>
+                <Link
+                  href="/dashboard/manager/my-store"
+                  aria-disabled={busy}
+                  onClick={(event) => {
+                    if (busy) event.preventDefault();
+                  }}
+                  className={`inline-flex items-center justify-center rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 ${
+                    busy ? "pointer-events-none opacity-60" : ""
+                  }`}
+                >
+                  Cancel
+                </Link>
+              </div>
+            </form>
+          </section>
+        )}
+
+      <ToastContainer position="top-center" autoClose={1000} />
+    </div>
+  );
+};
+
+export default ProductForm;

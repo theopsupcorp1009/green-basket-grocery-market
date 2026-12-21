@@ -25,6 +25,22 @@ export const formatOrderDate = (value) => {
   });
 };
 
+// Full date + time, used for payment transactions.
+export const formatDateTime = (value) => {
+  if (!value) return "—";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return date.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+};
+
 // Orders are stored as ORD-1054; older records saved without the prefix still display correctly.
 export const formatOrderNumber = (value) => {
   const raw = String(value ?? "")

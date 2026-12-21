@@ -16,7 +16,16 @@ import {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-const FILTER_ORDER = ["All", "Pending", "Confirmed", "Delivered", "Cancelled"];
+const FILTER_ORDER = [
+  "All",
+  "Pending",
+  "Confirmed",
+  "Processing",
+  "Ready for Delivery",
+  "Out for Delivery",
+  "Delivered",
+  "Cancelled",
+];
 
 const iconProps = {
   viewBox: "0 0 24 24",
@@ -179,18 +188,23 @@ const MyOrdersPage = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [orderToCancel, cancelling]);
 
-  const counts = {
-    All: orders.length,
-    Pending: orders.filter((order) => order.status === "Pending").length,
-    Confirmed: orders.filter((order) => order.status === "Confirmed").length,
-    Delivered: orders.filter((order) => order.status === "Delivered").length,
-    Cancelled: orders.filter((order) => order.status === "Cancelled").length,
-  };
+  const counts = orders.reduce(
+    (accumulator, order) => {
+      const status = order.status || "Pending";
+      accumulator[status] = (accumulator[status] || 0) + 1;
+      return accumulator;
+    },
+    { All: orders.length }
+  );
 
   // Only show status filters that currently have orders (plus "All")
-  const filterPills = FILTER_ORDER.filter(
-    (status) => status === "All" || counts[status] > 0
-  );
+  const filterPills = [
+    "All",
+    ...FILTER_ORDER.slice(1).filter((status) => counts[status] > 0),
+    ...Object.keys(counts).filter(
+      (status) => status !== "All" && !FILTER_ORDER.includes(status)
+    ),
+  ];
   const activeFilter = filterPills.includes(statusFilter)
     ? statusFilter
     : "All";
@@ -529,8 +543,9 @@ const MyOrdersPage = () => {
             <p className="flex items-start gap-1.5 border-t border-slate-100 bg-slate-50/50 px-5 py-3 text-[11px] leading-relaxed text-slate-500 sm:px-6">
               <InfoIcon className="mt-0.5 shrink-0" />
               <span>
-                Only Pending orders can be cancelled. Once an order is
-                Confirmed, Delivered or Cancelled it can no longer be changed.
+                Only Pending orders can be cancelled. Once a store confirms
+                your order or it moves further along — Delivered or Cancelled —
+                it can no longer be changed here.
               </span>
             </p>
           </section>

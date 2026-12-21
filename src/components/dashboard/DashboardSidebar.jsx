@@ -37,6 +37,12 @@ const iconProps = {
 };
 
 const icons = {
+  chart: (
+    <svg {...iconProps}>
+      <path d="M3 3v18h18" />
+      <path d="m7 15 4-4 3 3 5-6" />
+    </svg>
+  ),
   pie: (
     <svg {...iconProps}>
       <path d="M21.2 15.9A10 10 0 1 1 8.1 2.8" />
@@ -104,7 +110,7 @@ const icons = {
 const getNavItems = (role, cartCount, wishlistCount) => {
   if (role === "admin") {
     return [
-      { label: "Overview", href: "/dashboard/admin", icon: "pie" },
+      { label: "Overview", href: "/dashboard/admin", icon: "chart" },
       { label: "Managers", href: "/dashboard/admin/managers", icon: "users" },
       { label: "Coupons", href: "/dashboard/admin/coupons", icon: "ticket" },
       {
@@ -118,7 +124,7 @@ const getNavItems = (role, cartCount, wishlistCount) => {
 
   if (role === "manager") {
     return [
-      { label: "Overview", href: "/dashboard/manager", icon: "pie" },
+      { label: "Overview", href: "/dashboard/manager", icon: "chart" },
       { label: "My Store", href: "/dashboard/manager/my-store", icon: "store" },
       {
         label: "Add Product",

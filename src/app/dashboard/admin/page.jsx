@@ -1,0 +1,426 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import { authClient } from "@/lib/auth-client";
+import StatCard from "@/components/dashboard/StatCard";
+import WeeklySalesChart from "@/components/dashboard/WeeklySalesChart";
+import OrderStatusBadge from "@/components/dashboard/OrderStatusBadge";
+import {
+  ErrorState,
+  PageHeader,
+  StatCardsSkeleton,
+} from "@/components/dashboard/States";
+import {
+  CheckCheckIcon,
+  ClipboardIcon,
+  ClockIcon,
+  DollarIcon,
+  PackageIcon,
+  StoreIcon,
+  TicketIcon,
+  UserIcon,
+  UsersIcon,
+} from "@/components/dashboard/icons";
+import {
+  formatCount,
+  formatCurrency,
+  formatOrderDate,
+  formatOrderNumber,
+} from "@/lib/format";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+// Platform-wide cards shown on the admin overview.
+const STAT_CARDS = [
+  {
+    key: "totalRevenue",
+    label: "Total Revenue",
+    icon: DollarIcon,
+    iconBgClass: "bg-emerald-50",
+    iconTextClass: "text-emerald-600",
+    format: formatCurrency,
+  },
+  {
+    key: "totalOrders",
+    label: "Total Orders",
+    icon: ClipboardIcon,
+    iconBgClass: "bg-sky-50",
+    iconTextClass: "text-sky-600",
+    format: formatCount,
+  },
+  {
+    key: "pendingOrders",
+    label: "Pending Orders",
+    icon: ClockIcon,
+    iconBgClass: "bg-amber-50",
+    iconTextClass: "text-amber-500",
+    format: formatCount,
+  },
+  {
+    key: "completedOrders",
+    label: "Completed Orders",
+    icon: CheckCheckIcon,
+    iconBgClass: "bg-emerald-50",
+    iconTextClass: "text-emerald-600",
+    format: formatCount,
+  },
+  {
+    key: "totalProducts",
+    label: "Total Products",
+    icon: PackageIcon,
+    iconBgClass: "bg-violet-50",
+    iconTextClass: "text-violet-600",
+    format: formatCount,
+  },
+  {
+    key: "totalManagers",
+    label: "Store Managers",
+    icon: UsersIcon,
+    iconBgClass: "bg-indigo-50",
+    iconTextClass: "text-indigo-600",
+    format: formatCount,
+  },
+  {
+    key: "totalCustomers",
+    label: "Customers",
+    icon: UserIcon,
+    iconBgClass: "bg-teal-50",
+    iconTextClass: "text-teal-600",
+    format: formatCount,
+  },
+  {
+    key: "activeCoupons",
+    label: "Active Coupons",
+    icon: TicketIcon,
+    iconBgClass: "bg-rose-50",
+    iconTextClass: "text-rose-500",
+    format: formatCount,
+  },
+];
+
+const OverviewSkeleton = () => (
+  <>
+    <StatCardsSkeleton count={8} />
+    <div className="mt-6 animate-pulse rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+      <div className="h-5 w-44 rounded-full bg-slate-200" />
+      <div className="mt-2 h-3 w-72 max-w-full rounded-full bg-slate-100" />
+      <div className="mt-6 h-64 w-full rounded-2xl bg-slate-100 sm:h-72" />
+    </div>
+    <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+      {Array.from({ length: 2 }).map((_, index) => (
+        <div
+          key={index}
+          className="h-72 animate-pulse rounded-2xl border border-slate-200/80 bg-white shadow-sm"
+        />
+      ))}
+    </div>
+  </>
+);
+
+const AdminOverviewPage = () => {
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const userId = session?.user?.id;
+
+  const [overview, setOverview] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // Load platform stats, store performance, recent orders and weekly sales
+  useEffect(() => {
+    if (sessionPending || !userId) return;
+
+    const controller = new AbortController();
+    const isRetry = reloadKey > 0;
+
+    const loadOverview = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await fetch(
+          `${API_URL}/api/admin/overview?adminId=${encodeURIComponent(
+            userId
+          )}`,
+          { signal: controller.signal }
+        );
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(data?.message || "Failed to load admin overview");
+        }
+
+        setOverview(data);
+
+        if (isRetry) {
+          toast.success("Admin overview refreshed.");
+        }
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+
+        const message =
+          err instanceof TypeError
+            ? "Could not reach the server. Please try again."
+            : err?.message ||
+              "Could not load the admin overview. Please try again.";
+
+        setOverview(null);
+        setError(message);
+        toast.error(message);
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadOverview();
+
+    return () => controller.abort();
+  }, [userId, sessionPending, reloadKey]);
+
+  const stats = overview?.stats || {};
+  const weeklySales = Array.isArray(overview?.weeklySales)
+    ? overview.weeklySales
+    : [];
+  const stores = Array.isArray(overview?.stores) ? overview.stores : [];
+  const recentOrders = Array.isArray(overview?.recentOrders)
+    ? overview.recentOrders
+    : [];
+  const weeklyTotal = weeklySales.reduce(
+    (sum, entry) => sum + (Number(entry?.sales) || 0),
+    0
+  );
+
+  return (
+    <div className="w-full">
+      <PageHeader
+        title="Admin Overview"
+        subtitle="Platform-wide store, order and revenue insights."
+      />
+
+      {error && (
+        <ErrorState
+          message={error}
+          onRetry={() => setReloadKey((key) => key + 1)}
+        />
+      )}
+
+      {(loading || sessionPending) && !error && <OverviewSkeleton />}
+
+      {!loading && !sessionPending && !error && overview && (
+        <>
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {STAT_CARDS.map((card) => {
+              const Icon = card.icon;
+
+              return (
+                <StatCard
+                  key={card.key}
+                  label={card.label}
+                  value={card.format(stats[card.key] ?? 0)}
+                  icon={<Icon className="h-6 w-6 sm:h-7 sm:w-7" />}
+                  iconBgClass={card.iconBgClass}
+                  iconTextClass={card.iconTextClass}
+                />
+              );
+            })}
+          </div>
+
+          {/* Weekly Sales Chart */}
+          <section
+            aria-labelledby="admin-weekly-sales-heading"
+            className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="admin-weekly-sales-heading"
+                  className="text-base font-bold text-slate-900 sm:text-lg"
+                >
+                  Weekly Sales Chart
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                  Monday to Sunday sales across all stores for the current
+                  week (cancelled orders excluded).
+                </p>
+              </div>
+              <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 sm:text-sm">
+                This week: {formatCurrency(weeklyTotal)}
+              </span>
+            </div>
+
+            <div className="mt-5">
+              <WeeklySalesChart data={weeklySales} />
+            </div>
+          </section>
+
+          <div className="mt-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+            {/* Store Performance */}
+            <section
+              aria-labelledby="store-performance-heading"
+              className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm"
+            >
+              <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
+                <h2
+                  id="store-performance-heading"
+                  className="text-base font-bold text-slate-900 sm:text-lg"
+                >
+                  Store Performance
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                  Products, orders and revenue for every store on the platform.
+                </p>
+              </div>
+
+              {stores.length === 0 ? (
+                <p className="px-5 py-10 text-center text-sm text-slate-500 sm:px-6">
+                  No stores to show yet.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[440px] text-left text-sm">
+                    <caption className="sr-only">
+                      Store performance by products, orders and revenue
+                    </caption>
+                    <thead>
+                      <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        <th scope="col" className="px-5 py-3 sm:px-6">
+                          Store
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          Products
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          Orders
+                        </th>
+                        <th scope="col" className="px-5 py-3 text-right sm:px-6">
+                          Revenue
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {stores.map((store) => (
+                        <tr
+                          key={store.storeId}
+                          className="transition-colors hover:bg-slate-50/70"
+                        >
+                          <td className="px-5 py-3.5 sm:px-6">
+                            <div className="flex items-center gap-2.5">
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                                <StoreIcon className="h-4 w-4" />
+                              </span>
+                              <span className="font-semibold text-slate-900">
+                                {store.storeName}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold text-slate-700">
+                            {formatCount(store.productCount)}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold text-slate-700">
+                            {formatCount(store.orderCount)}
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-3.5 text-right font-bold text-slate-900 sm:px-6">
+                            {formatCurrency(store.revenue)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Recent Orders */}
+            <section
+              aria-labelledby="recent-orders-heading"
+              className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm"
+            >
+              <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
+                <h2
+                  id="recent-orders-heading"
+                  className="text-base font-bold text-slate-900 sm:text-lg"
+                >
+                  Recent Orders
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                  The five most recent orders across all stores.
+                </p>
+              </div>
+
+              {recentOrders.length === 0 ? (
+                <p className="px-5 py-10 text-center text-sm text-slate-500 sm:px-6">
+                  No orders have been placed yet.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[620px] text-left text-sm">
+                    <caption className="sr-only">
+                      The five most recent orders across all stores
+                    </caption>
+                    <thead>
+                      <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        <th scope="col" className="px-5 py-3 sm:px-6">
+                          Order #
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          Customer
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          Store
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          Date
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          Amount
+                        </th>
+                        <th scope="col" className="px-5 py-3 sm:px-6">
+                          Status
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {recentOrders.map((order) => (
+                        <tr
+                          key={order._id || order.orderNumber}
+                          className="transition-colors hover:bg-slate-50/70"
+                        >
+                          <td className="whitespace-nowrap px-5 py-3.5 font-bold text-slate-900 sm:px-6">
+                            {formatOrderNumber(order.orderNumber)}
+                          </td>
+                          <td className="px-4 py-3.5 text-slate-700">
+                            {order.customerName || "Guest"}
+                          </td>
+                          <td className="px-4 py-3.5 text-slate-600">
+                            {order.storeName || "—"}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-slate-500">
+                            {formatOrderDate(order.createdAt)}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 font-bold text-slate-900">
+                            {formatCurrency(order.totalAmount)}
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-3.5 sm:px-6">
+                            <OrderStatusBadge status={order.status} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </div>
+        </>
+      )}
+
+      <ToastContainer position="top-center" autoClose={1000} />
+    </div>
+  );
+};
+
+export default AdminOverviewPage;
