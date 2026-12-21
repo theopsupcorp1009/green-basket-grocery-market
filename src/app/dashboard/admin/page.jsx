@@ -5,7 +5,7 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
 import StatCard from "@/components/dashboard/StatCard";
-import WeeklySalesChart from "@/components/dashboard/WeeklySalesChart";
+import MonthlyRevenueChart from "@/components/dashboard/MonthlyRevenueChart";
 import OrderStatusBadge from "@/components/dashboard/OrderStatusBadge";
 import {
   ErrorState,
@@ -19,7 +19,6 @@ import {
   DollarIcon,
   PackageIcon,
   StoreIcon,
-  TicketIcon,
   UserIcon,
   UsersIcon,
 } from "@/components/dashboard/icons";
@@ -32,15 +31,39 @@ import {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-// Platform-wide cards shown on the admin overview.
+// Platform-wide cards shown on the admin overview (same order as the design).
 const STAT_CARDS = [
   {
-    key: "totalRevenue",
-    label: "Total Revenue",
-    icon: DollarIcon,
+    key: "totalCustomers",
+    label: "Total Customers",
+    icon: UserIcon,
+    iconBgClass: "bg-teal-50",
+    iconTextClass: "text-teal-600",
+    format: formatCount,
+  },
+  {
+    key: "totalManagers",
+    label: "Store Managers",
+    icon: UsersIcon,
+    iconBgClass: "bg-indigo-50",
+    iconTextClass: "text-indigo-600",
+    format: formatCount,
+  },
+  {
+    key: "totalStores",
+    label: "Total Stores",
+    icon: StoreIcon,
     iconBgClass: "bg-emerald-50",
     iconTextClass: "text-emerald-600",
-    format: formatCurrency,
+    format: formatCount,
+  },
+  {
+    key: "totalProducts",
+    label: "Total Products",
+    icon: PackageIcon,
+    iconBgClass: "bg-violet-50",
+    iconTextClass: "text-violet-600",
+    format: formatCount,
   },
   {
     key: "totalOrders",
@@ -59,44 +82,20 @@ const STAT_CARDS = [
     format: formatCount,
   },
   {
-    key: "completedOrders",
-    label: "Completed Orders",
+    key: "deliveredOrders",
+    label: "Delivered Orders",
     icon: CheckCheckIcon,
     iconBgClass: "bg-emerald-50",
     iconTextClass: "text-emerald-600",
     format: formatCount,
   },
   {
-    key: "totalProducts",
-    label: "Total Products",
-    icon: PackageIcon,
-    iconBgClass: "bg-violet-50",
-    iconTextClass: "text-violet-600",
-    format: formatCount,
-  },
-  {
-    key: "totalManagers",
-    label: "Store Managers",
-    icon: UsersIcon,
-    iconBgClass: "bg-indigo-50",
-    iconTextClass: "text-indigo-600",
-    format: formatCount,
-  },
-  {
-    key: "totalCustomers",
-    label: "Customers",
-    icon: UserIcon,
-    iconBgClass: "bg-teal-50",
-    iconTextClass: "text-teal-600",
-    format: formatCount,
-  },
-  {
-    key: "activeCoupons",
-    label: "Active Coupons",
-    icon: TicketIcon,
+    key: "totalRevenue",
+    label: "Total Revenue",
+    icon: DollarIcon,
     iconBgClass: "bg-rose-50",
     iconTextClass: "text-rose-500",
-    format: formatCount,
+    format: formatCurrency,
   },
 ];
 
@@ -104,7 +103,7 @@ const OverviewSkeleton = () => (
   <>
     <StatCardsSkeleton count={8} />
     <div className="mt-6 animate-pulse rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-      <div className="h-5 w-44 rounded-full bg-slate-200" />
+      <div className="h-5 w-52 rounded-full bg-slate-200" />
       <div className="mt-2 h-3 w-72 max-w-full rounded-full bg-slate-100" />
       <div className="mt-6 h-64 w-full rounded-2xl bg-slate-100 sm:h-72" />
     </div>
@@ -128,7 +127,7 @@ const AdminOverviewPage = () => {
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Load platform stats, store performance, recent orders and weekly sales
+  // Load platform stats, monthly revenue, store performance and recent orders
   useEffect(() => {
     if (sessionPending || !userId) return;
 
@@ -182,15 +181,15 @@ const AdminOverviewPage = () => {
   }, [userId, sessionPending, reloadKey]);
 
   const stats = overview?.stats || {};
-  const weeklySales = Array.isArray(overview?.weeklySales)
-    ? overview.weeklySales
+  const monthlyRevenue = Array.isArray(overview?.monthlyRevenue)
+    ? overview.monthlyRevenue
     : [];
   const stores = Array.isArray(overview?.stores) ? overview.stores : [];
   const recentOrders = Array.isArray(overview?.recentOrders)
     ? overview.recentOrders
     : [];
-  const weeklyTotal = weeklySales.reduce(
-    (sum, entry) => sum + (Number(entry?.sales) || 0),
+  const monthlyTotal = monthlyRevenue.reduce(
+    (sum, entry) => sum + (Number(entry?.revenue) || 0),
     0
   );
 
@@ -229,31 +228,31 @@ const AdminOverviewPage = () => {
             })}
           </div>
 
-          {/* Weekly Sales Chart */}
+          {/* Monthly Revenue Chart */}
           <section
-            aria-labelledby="admin-weekly-sales-heading"
+            aria-labelledby="admin-monthly-revenue-heading"
             className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2
-                  id="admin-weekly-sales-heading"
+                  id="admin-monthly-revenue-heading"
                   className="text-base font-bold text-slate-900 sm:text-lg"
                 >
-                  Weekly Sales Chart
+                  Monthly Revenue Chart
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-                  Monday to Sunday sales across all stores for the current
-                  week (cancelled orders excluded).
+                  Revenue for the last six months across all stores (cancelled
+                  orders excluded).
                 </p>
               </div>
               <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 sm:text-sm">
-                This week: {formatCurrency(weeklyTotal)}
+                Last 6 months: {formatCurrency(monthlyTotal)}
               </span>
             </div>
 
             <div className="mt-5">
-              <WeeklySalesChart data={weeklySales} />
+              <MonthlyRevenueChart data={monthlyRevenue} />
             </div>
           </section>
 
@@ -315,6 +314,11 @@ const AdminOverviewPage = () => {
                               <span className="font-semibold text-slate-900">
                                 {store.storeName}
                               </span>
+                              {store.active === false && (
+                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                                  Inactive
+                                </span>
+                              )}
                             </div>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold text-slate-700">

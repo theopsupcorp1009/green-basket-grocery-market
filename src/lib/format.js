@@ -41,6 +41,20 @@ export const formatDateTime = (value) => {
   });
 };
 
+// Compact timestamp used in the admin transactions table: 2026-12-21 14:05
+export const formatCompactDateTime = (value) => {
+  if (!value) return "—";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+
+  const pad = (number) => String(number).padStart(2, "0");
+
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate()
+  )} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
 // Orders are stored as ORD-1054; older records saved without the prefix still display correctly.
 export const formatOrderNumber = (value) => {
   const raw = String(value ?? "")

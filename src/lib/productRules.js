@@ -113,8 +113,45 @@ export const PRODUCT_FIELD_ORDER = [
   "description",
 ];
 
+// Today as YYYY-MM-DD in the browser's local timezone (for date inputs + checks)
+export const getTodayInputDate = (now = new Date()) => {
+  const pad = (number) => String(number).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+    now.getDate()
+  )}`;
+};
+
+const isValidDateInput = (value) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  );
+};
+
+export const COUPON_FIELD_ORDER = [
+  "code",
+  "value",
+  "minOrder",
+  "expiryDate",
+  "usageLimit",
+  "description",
+];
+
 export const validateCouponForm = (values) => {
-  const errors = { code: "", value: "", minOrder: "", description: "" };
+  const errors = {
+    code: "",
+    value: "",
+    minOrder: "",
+    expiryDate: "",
+    usageLimit: "",
+    description: "",
+  };
 
   const code = String(values.code ?? "").trim().toUpperCase();
   if (!COUPON_CODE_PATTERN.test(code)) {
@@ -146,6 +183,32 @@ export const validateCouponForm = (values) => {
     ) {
       errors.minOrder =
         "Minimum order must be between 0 and 100000 (up to 2 decimals).";
+    }
+  }
+
+  // Optional last valid day (YYYY-MM-DD). Empty means the coupon never expires.
+  const expiryDate = String(values.expiryDate ?? "").trim();
+  if (expiryDate) {
+    if (!isValidDateInput(expiryDate)) {
+      errors.expiryDate = "Enter a valid expiry date.";
+    } else if (expiryDate < getTodayInputDate()) {
+      errors.expiryDate = "Expiry date cannot be in the past.";
+    }
+  }
+
+  // Optional maximum number of uses. Empty means unlimited.
+  const usageLimitText = String(values.usageLimit ?? "").trim();
+  if (usageLimitText) {
+    const usageLimit = Number(usageLimitText);
+
+    if (
+      !/^\d+$/.test(usageLimitText) ||
+      !Number.isSafeInteger(usageLimit) ||
+      usageLimit < 1 ||
+      usageLimit > 1000000
+    ) {
+      errors.usageLimit =
+        "Usage limit must be a whole number between 1 and 1,000,000.";
     }
   }
 

@@ -52,6 +52,19 @@ const EMPTY_ERRORS = {
   description: "",
 };
 
+// Admin helper: first store that can receive new products
+const firstActiveStoreId = (stores) => {
+  if (!Array.isArray(stores)) return "";
+  const active = stores.find((store) => store && store.active !== false);
+  return active?.storeId || "";
+};
+
+// Admin helper: first store in the list, active or not
+const firstStoreId = (stores) => {
+  if (!Array.isArray(stores) || stores.length === 0) return "";
+  return stores[0]?.storeId || "";
+};
+
 const inputClass = (hasError) =>
   `w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
     hasError
@@ -85,11 +98,15 @@ const FormSkeleton = () => (
   </div>
 );
 
-// Shared Add / Edit Product form for store managers.
+// Shared Add / Edit Product form for store managers and admins.
+// Managers always add to their own store; admins pick the store in the form.
 // The product image is uploaded as a real file to imgbb through our API.
-const ProductForm = ({ mode = "add", productId = "" }) => {
+const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
   const router = useRouter();
   const isEdit = mode === "edit";
+  const isAdmin = scope === "admin";
+  const listHref = isAdmin ? "/dashboard/admin/products" : "/dashboard/manager/my-store";
+  const listLabel = isAdmin ? "Back to Products" : "Back to My Store";
 
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
@@ -100,6 +117,11 @@ const ProductForm = ({ mode = "add", productId = "" }) => {
   const [saving, setSaving] = useState(false);
 
   const [storeName, setStoreName] = useState("");
+  // Admin only: the store this product belongs to + every store to choose from
+  const [storeId, setStoreId] = useState("");
+  const [originalStoreId, setOriginalStoreId] = useState("");
+  const [storeError, setStoreError] = useState("");
+  const [stores, setStores] = useState([]);
   const [categories, setCategories] = useState(PRODUCT_CATEGORIES);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -112,7 +134,7 @@ const ProductForm = ({ mode = "add", productId = "" }) => {
   const [imageError, setImageError] = useState("");
   const imageInputRef = useRef(null);
 
-  // Load the manager's store (and the product when editing)
+  // Load the manager's store (or, for admins, all stores) and the product when editing
   useEffect(() => {
     if (sessionPending || !userId) return;
 
@@ -126,23 +148,36 @@ const ProductForm = ({ mode = "add", productId = "" }) => {
 
       try {
         const response = await fetch(
-          `${API_URL}/api/manager/products?managerId=${encodeURIComponent(
-            userId
-          )}`,
+          `${
+            isAdmin
+              ? `${API_URL}/api/admin/products?adminId=${encodeURIComponent(userId)}`
+              : `${API_URL}/api/manager/products?managerId=${encodeURIComponent(userId)}`
+          }`,
           { signal: controller.signal }
         );
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
-          throw new Error(data?.message || "Failed to load store details");
+          throw new Error(
+            data?.message ||
+              (isAdmin
+                ? "Failed to load stores and products"
+                : "Failed to load store details")
+          );
         }
 
-        setStoreName(data?.store?.storeName || "");
-        setCategories(
+        const nextCategories =
           Array.isArray(data?.categories) && data.categories.length > 0
             ? data.categories
-            : PRODUCT_CATEGORIES
-        );
+            : PRODUCT_CATEGORIES;
+        setCategories(nextCategories);
+
+        if (isAdmin) {
+          const allStores = Array.isArray(data?.stores) ? data.stores : [];
+          setStores(allStores);
+        } else {
+          setStoreName(data?.store?.storeName || "");
+        }
 
         if (isEdit) {
           const storeProducts = Array.isArray(data?.products)
@@ -159,7 +194,7 @@ const ProductForm = ({ mode = "add", productId = "" }) => {
 
           setForm({
             name: existing.name || "",
-            category: existing.category || "Vegetables",
+            category: existing.category || nextCategories[0] || "Vegetables",
             price: toFormNumber(existing.price),
             discountPrice: toFormNumber(existing.discountPrice),
             unit: existing.unit || "",
@@ -169,11 +204,43 @@ const ProductForm = ({ mode = "add", productId = "" }) => {
           });
           setFieldErrors(EMPTY_ERRORS);
 
+          if (isAdmin) {
+            // Keep the product's current store even when that store is inactive
+            const existingStoreId = String(existing.storeId || "").trim();
+            const knownStore = (Array.isArray(data?.stores) ? data.stores : []).some(
+              (store) => store.storeId === existingStoreId
+            );
+
+            const initialStoreId = existingStoreId || firstStoreId(data?.stores);
+            setStoreId(initialStoreId);
+            setOriginalStoreId(initialStoreId);
+            if (existingStoreId && !knownStore) {
+              setStores((prev) => [
+                ...prev,
+                {
+                  storeId: existingStoreId,
+                  storeName: existing.storeName || existingStoreId,
+                  active: true,
+                },
+              ]);
+            }
+            setStoreError("");
+          }
+
           if (isRetry) {
             toast.success("Product details refreshed.");
           }
-        } else if (isRetry) {
-          toast.success("Store details refreshed.");
+        } else {
+          if (isAdmin) {
+            // New products default to the first active store in the list
+            setStoreId(firstActiveStoreId(data?.stores));
+            setStoreError("");
+          }
+          if (isRetry) {
+            toast.success(
+              isAdmin ? "Stores refreshed." : "Store details refreshed."
+            );
+          }
         }
       } catch (err) {
         if (err?.name === "AbortError") return;
@@ -196,7 +263,7 @@ const ProductForm = ({ mode = "add", productId = "" }) => {
     loadFormContext();
 
     return () => controller.abort();
-  }, [userId, sessionPending, isEdit, productId, reloadKey]);
+  }, [userId, sessionPending, isEdit, productId, reloadKey, isAdmin]);
 
   const updateField = (field) => (event) => {
     const { value } = event.target;
@@ -270,6 +337,18 @@ const ProductForm = ({ mode = "add", productId = "" }) => {
       return;
     }
 
+    // Admins must choose a store before the rest of the form is validated
+    if (isAdmin && !storeId) {
+      const message =
+        stores.length === 0
+          ? "Add a store first from Manage Stores, then come back to add a product."
+          : "Please choose a store for this product.";
+      setStoreError(message);
+      toast.error(message);
+      document.getElementById("product-storeId")?.focus();
+      return;
+    }
+
     const errors = validateProductForm(form);
     setFieldErrors(errors);
 
@@ -287,8 +366,7 @@ const ProductForm = ({ mode = "add", productId = "" }) => {
 
     setSaving(true);
 
-    const payload = {
-      managerId: userId,
+    const fields = {
       name: form.name.trim(),
       category: form.category,
       price: form.price.trim(),
@@ -298,12 +376,19 @@ const ProductForm = ({ mode = "add", productId = "" }) => {
       image: form.image.trim(),
       description: form.description.trim(),
     };
+    const payload = isAdmin
+      ? { adminId: userId, storeId, ...fields }
+      : { managerId: userId, ...fields };
 
     try {
       const response = await fetch(
-        isEdit
-          ? `${API_URL}/api/products/${encodeURIComponent(productId)}`
-          : `${API_URL}/api/products`,
+        isAdmin
+          ? isEdit
+            ? `${API_URL}/api/admin/products/${encodeURIComponent(productId)}`
+            : `${API_URL}/api/admin/products`
+          : isEdit
+            ? `${API_URL}/api/products/${encodeURIComponent(productId)}`
+            : `${API_URL}/api/products`,
         {
           method: isEdit ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
@@ -327,7 +412,7 @@ const ProductForm = ({ mode = "add", productId = "" }) => {
             ? "Product updated successfully."
             : "Product added successfully.")
       );
-      router.push("/dashboard/manager/my-store");
+      router.push(listHref);
     } catch {
       const message = "Could not reach the server. Please try again.";
       setSubmitError(message);
@@ -355,7 +440,9 @@ const ProductForm = ({ mode = "add", productId = "" }) => {
       <PageHeader
         title={heading}
         subtitle={
-          storeName ? (
+          isAdmin ? (
+            "Choose a store and fill in the product details."
+          ) : storeName ? (
             <>
               Store:{" "}
               <span className="font-semibold text-slate-700">{storeName}</span>
@@ -376,13 +463,17 @@ const ProductForm = ({ mode = "add", productId = "" }) => {
       {missingProduct && !loading && !loadError && (
         <ErrorState
           title="Product not found"
-          message="This product doesn't exist in your store. It may have been deleted or belong to a different store."
+          message={
+            isAdmin
+              ? "This product doesn't exist anymore. It may have been deleted."
+              : "This product doesn't exist in your store. It may have been deleted or belong to a different store."
+          }
         >
           <Link
-            href="/dashboard/manager/my-store"
+            href={listHref}
             className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
           >
-            Back to My Store
+            {listLabel}
           </Link>
         </ErrorState>
       )}
@@ -393,6 +484,76 @@ const ProductForm = ({ mode = "add", productId = "" }) => {
           <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
             <form onSubmit={handleSubmit} noValidate>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                {/* Store (admin only) — managers always add to their own store */}
+                {isAdmin && (
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="product-storeId"
+                      className="mb-1.5 block text-sm font-medium text-slate-700"
+                    >
+                      Store
+                    </label>
+                    <div className="relative">
+                      <select
+                        id="product-storeId"
+                        name="storeId"
+                        value={storeId}
+                        onChange={(event) => {
+                          setStoreId(event.target.value);
+                          setStoreError("");
+                          setSubmitError("");
+                        }}
+                        aria-invalid={storeError ? "true" : "false"}
+                        aria-describedby={
+                          storeError
+                            ? "product-storeId-error"
+                            : "product-storeId-help"
+                        }
+                        className={`${inputClass(
+                          Boolean(storeError)
+                        )} cursor-pointer appearance-none pr-10`}
+                      >
+                        {stores.length === 0 && (
+                          <option value="">No stores available</option>
+                        )}
+                        {stores.map((store) => {
+                          const inactive = store.active === false;
+                          // Products already in an inactive store can stay there
+                          const canKeep = isEdit && store.storeId === originalStoreId;
+
+                          return (
+                            <option
+                              key={store.storeId}
+                              value={store.storeId}
+                              disabled={inactive && !canKeep}
+                            >
+                              {store.storeName}
+                              {inactive ? " (inactive)" : ""}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      <ChevronDownIcon className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    </div>
+                    {storeError ? (
+                      <p
+                        id="product-storeId-error"
+                        className="mt-1.5 text-xs text-rose-600"
+                      >
+                        {storeError}
+                      </p>
+                    ) : (
+                      <p
+                        id="product-storeId-help"
+                        className="mt-1.5 text-xs text-slate-500"
+                      >
+                        Inactive stores can&apos;t receive new products. Manage
+                        stores from the Manage Stores page.
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {/* Product Name */}
                 <div>
                   <label
@@ -761,7 +922,7 @@ const ProductForm = ({ mode = "add", productId = "" }) => {
                   )}
                 </button>
                 <Link
-                  href="/dashboard/manager/my-store"
+                  href={listHref}
                   aria-disabled={busy}
                   onClick={(event) => {
                     if (busy) event.preventDefault();

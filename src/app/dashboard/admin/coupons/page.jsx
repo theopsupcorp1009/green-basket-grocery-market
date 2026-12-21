@@ -18,27 +18,43 @@ import {
   TicketIcon,
   TrashIcon,
 } from "@/components/dashboard/icons";
-import { formatCurrency } from "@/lib/format";
-import { validateCouponForm } from "@/lib/productRules";
+import { formatCount, formatCurrency } from "@/lib/format";
+import {
+  COUPON_FIELD_ORDER,
+  getTodayInputDate,
+  validateCouponForm,
+} from "@/lib/productRules";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+// The create form is always visible above the table, so there is no "show" flag.
 const EMPTY_FORM = {
   code: "",
   type: "percent",
   value: "",
   minOrder: "",
-  description: "",
+  expiryDate: "",
+  usageLimit: "",
 };
 
 const EMPTY_ERRORS = {
   code: "",
+  type: "",
   value: "",
   minOrder: "",
+  expiryDate: "",
+  usageLimit: "",
   description: "",
 };
 
-const COUPON_FIELD_ORDER = ["code", "value", "minOrder", "description"];
+const FIELD_IDS = {
+  code: "coupon-code",
+  type: "coupon-type",
+  value: "coupon-value",
+  minOrder: "coupon-minOrder",
+  expiryDate: "coupon-expiryDate",
+  usageLimit: "coupon-usageLimit",
+};
 
 const inputClass = (hasError) =>
   `w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
@@ -54,6 +70,12 @@ const FieldError = ({ id, message }) =>
     </p>
   ) : null;
 
+const FieldHelp = ({ id, children }) => (
+  <p id={id} className="mt-1.5 text-[11px] leading-snug text-slate-500">
+    {children}
+  </p>
+);
+
 const formatDiscount = (coupon) => {
   const value = Number(coupon.value) || 0;
 
@@ -62,6 +84,27 @@ const formatDiscount = (coupon) => {
   }
 
   return `${formatCurrency(value)} off`;
+};
+
+const sortByCode = (list) =>
+  [...list].sort((a, b) => String(a.code).localeCompare(String(b.code)));
+
+// A coupon can be paused, expired or used up. Expired / used up coupons are
+// rejected at checkout even when the pause flag is still "active".
+const getCouponStatus = (coupon) => {
+  if (coupon.expired) {
+    return { label: "Expired", className: "bg-rose-100 text-rose-700", dot: "bg-rose-500" };
+  }
+
+  if (coupon.usedUp) {
+    return { label: "Used up", className: "bg-amber-100 text-amber-700", dot: "bg-amber-500" };
+  }
+
+  if (!coupon.active) {
+    return { label: "Paused", className: "bg-slate-100 text-slate-600", dot: "bg-slate-400" };
+  }
+
+  return { label: "Active", className: "bg-emerald-100 text-emerald-700", dot: "bg-emerald-500" };
 };
 
 const AdminCouponsPage = () => {
@@ -73,8 +116,7 @@ const AdminCouponsPage = () => {
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Inline create form
-  const [showForm, setShowForm] = useState(false);
+  // Always-visible create form
   const [form, setForm] = useState(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState(EMPTY_ERRORS);
   const [formError, setFormError] = useState("");
@@ -86,7 +128,7 @@ const AdminCouponsPage = () => {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
-  // Load every coupon (active and inactive)
+  // Load every coupon (active, paused, expired and used up)
   useEffect(() => {
     if (sessionPending || !userId) return;
 
@@ -108,7 +150,9 @@ const AdminCouponsPage = () => {
           throw new Error(data?.message || "Failed to load coupons");
         }
 
-        setCoupons(Array.isArray(data?.coupons) ? data.coupons : []);
+        setCoupons(
+          sortByCode(Array.isArray(data?.coupons) ? data.coupons : [])
+        );
 
         if (isRetry) {
           toast.success("Coupons refreshed.");
@@ -141,25 +185,16 @@ const AdminCouponsPage = () => {
     const value = field === "code" ? rawValue.toUpperCase() : rawValue;
 
     setForm((prev) => ({ ...prev, [field]: value }));
-    setFieldErrors((prev) =>
-      field === "type" ? EMPTY_ERRORS : prev[field] ? { ...prev, [field]: "" } : prev
-    );
-    setFormError("");
-  };
 
-  const openCreateForm = () => {
-    setForm(EMPTY_FORM);
-    setFieldErrors(EMPTY_ERRORS);
-    setFormError("");
-    setShowForm(true);
-  };
+    if (field === "type") {
+      // Switching between % and $ changes which value limits apply
+      setFieldErrors((prev) => ({ ...prev, value: "" }));
+    } else {
+      setFieldErrors((prev) =>
+        prev[field] ? { ...prev, [field]: "" } : prev
+      );
+    }
 
-  const closeCreateForm = () => {
-    if (creating) return;
-
-    setShowForm(false);
-    setForm(EMPTY_FORM);
-    setFieldErrors(EMPTY_ERRORS);
     setFormError("");
   };
 
@@ -178,13 +213,13 @@ const AdminCouponsPage = () => {
     }
 
     const errors = validateCouponForm(form);
-    setFieldErrors(errors);
+    setFieldErrors({ ...EMPTY_ERRORS, ...errors });
 
     const firstInvalid = COUPON_FIELD_ORDER.find((field) => errors[field]);
 
     if (firstInvalid) {
       toast.error(errors[firstInvalid]);
-      document.getElementById(`coupon-${firstInvalid}`)?.focus();
+      document.getElementById(FIELD_IDS[firstInvalid] || `coupon-${firstInvalid}`)?.focus();
       return;
     }
 
@@ -200,7 +235,8 @@ const AdminCouponsPage = () => {
           type: form.type,
           value: form.value.trim(),
           minOrder: form.minOrder.trim(),
-          description: form.description.trim(),
+          expiryDate: form.expiryDate.trim(),
+          usageLimit: form.usageLimit.trim(),
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -216,11 +252,8 @@ const AdminCouponsPage = () => {
       const createdCoupon = data.coupon;
 
       setCoupons((prevCoupons) =>
-        [...prevCoupons, createdCoupon].sort((a, b) =>
-          String(a.code).localeCompare(String(b.code))
-        )
+        sortByCode([...prevCoupons, createdCoupon])
       );
-      setShowForm(false);
       setForm(EMPTY_FORM);
       setFieldErrors(EMPTY_ERRORS);
       toast.success(
@@ -235,6 +268,7 @@ const AdminCouponsPage = () => {
     }
   };
 
+  // Pauses or resumes a coupon. Paused coupons are rejected at checkout.
   const handleToggleActive = async (coupon) => {
     if (togglingId || deleting) return;
 
@@ -273,9 +307,9 @@ const AdminCouponsPage = () => {
       );
       toast.success(
         data.message ||
-          `Coupon ${updatedCoupon.code} is now ${
-            updatedCoupon.active ? "active" : "inactive"
-          }.`
+          (updatedCoupon.active
+            ? `Coupon ${updatedCoupon.code} is now active.`
+            : `Coupon ${updatedCoupon.code} has been paused.`)
       );
     } catch {
       toast.error("Could not reach the server. Please try again.");
@@ -339,116 +373,111 @@ const AdminCouponsPage = () => {
 
   const hasCoupons = coupons.length > 0;
   const rowBusy = Boolean(togglingId) || deleting;
+  const todayInput = getTodayInputDate();
 
   return (
     <div className="w-full">
       <PageHeader
-        title="Coupons"
-        subtitle="Create and manage discount codes customers can apply at checkout."
+        title="Manage Coupons"
+        subtitle="Create discount codes, pause or resume them, and control how long and how often each one can be used."
+      />
+
+      {/* Create Coupon Form (always visible) */}
+      <section
+        id="coupon-form-card"
+        aria-labelledby="coupon-form-heading"
+        className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6"
       >
-        <button
-          type="button"
-          onClick={showForm ? closeCreateForm : openCreateForm}
-          disabled={creating}
-          aria-expanded={showForm}
-          aria-controls="coupon-form-card"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+        <h2
+          id="coupon-form-heading"
+          className="text-base font-bold text-slate-900 sm:text-lg"
         >
-          {!showForm && <PlusIcon />}
-          {showForm ? "Close Form" : "Add Coupon"}
-        </button>
-      </PageHeader>
+          Create Coupon
+        </h2>
+        <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+          New coupons are active immediately and can be used at checkout.
+        </p>
 
-      {/* Create Coupon Form */}
-      {showForm && (
-        <section
-          id="coupon-form-card"
-          aria-labelledby="coupon-form-heading"
-          className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6"
-        >
-          <h2
-            id="coupon-form-heading"
-            className="text-base font-bold text-slate-900 sm:text-lg"
-          >
-            Add Coupon
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-            New coupons are active immediately and can be used at checkout.
-          </p>
+        <form onSubmit={handleCreateCoupon} noValidate className="mt-5">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            {/* Coupon Code */}
+            <div>
+              <label
+                htmlFor={FIELD_IDS.code}
+                className="mb-1.5 block text-sm font-medium text-slate-700"
+              >
+                Coupon Code
+              </label>
+              <input
+                id={FIELD_IDS.code}
+                name="code"
+                type="text"
+                autoComplete="off"
+                maxLength={20}
+                value={form.code}
+                onChange={updateField("code")}
+                placeholder="FRESH15"
+                aria-invalid={fieldErrors.code ? "true" : "false"}
+                aria-describedby={
+                  fieldErrors.code ? "coupon-code-error" : "coupon-code-help"
+                }
+                className={`${inputClass(
+                  Boolean(fieldErrors.code)
+                )} uppercase placeholder:normal-case`}
+              />
+              {fieldErrors.code ? (
+                <FieldError id="coupon-code-error" message={fieldErrors.code} />
+              ) : (
+                <FieldHelp id="coupon-code-help">
+                  3–20 characters: letters, numbers, hyphens or underscores.
+                </FieldHelp>
+              )}
+            </div>
 
-          <form onSubmit={handleCreateCoupon} noValidate className="mt-5">
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              {/* Code */}
-              <div>
-                <label
-                  htmlFor="coupon-code"
-                  className="mb-1.5 block text-sm font-medium text-slate-700"
+            {/* Discount Type */}
+            <div>
+              <label
+                htmlFor={FIELD_IDS.type}
+                className="mb-1.5 block text-sm font-medium text-slate-700"
+              >
+                Discount Type
+              </label>
+              <div className="relative">
+                <select
+                  id={FIELD_IDS.type}
+                  name="type"
+                  value={form.type}
+                  onChange={updateField("type")}
+                  className={`${inputClass(false)} cursor-pointer appearance-none pr-10`}
                 >
-                  Coupon Code
-                </label>
-                <input
-                  id="coupon-code"
-                  name="code"
-                  type="text"
-                  autoComplete="off"
-                  maxLength={20}
-                  value={form.code}
-                  onChange={updateField("code")}
-                  placeholder="FRESH15"
-                  aria-invalid={fieldErrors.code ? "true" : "false"}
-                  aria-describedby={
-                    fieldErrors.code ? "coupon-code-error" : "coupon-code-help"
-                  }
-                  className={`${inputClass(Boolean(fieldErrors.code))} uppercase placeholder:normal-case`}
-                />
-                {fieldErrors.code ? (
-                  <FieldError id="coupon-code-error" message={fieldErrors.code} />
-                ) : (
-                  <p id="coupon-code-help" className="mt-1.5 text-xs text-slate-500">
-                    3–20 characters: letters, numbers, hyphens or underscores.
-                    Saved in uppercase.
-                  </p>
-                )}
+                  <option value="percent">Percentage (%)</option>
+                  <option value="fixed">Fixed Amount ($)</option>
+                </select>
+                <ChevronDownIcon className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               </div>
+              <FieldHelp id="coupon-type-help">
+                {form.type === "percent"
+                  ? "Percentage off the order subtotal (max 90%)."
+                  : "Fixed dollar amount off the order subtotal."}
+              </FieldHelp>
+            </div>
 
-              {/* Type */}
-              <div>
-                <label
-                  htmlFor="coupon-type"
-                  className="mb-1.5 block text-sm font-medium text-slate-700"
-                >
-                  Type
-                </label>
-                <div className="relative">
-                  <select
-                    id="coupon-type"
-                    name="type"
-                    value={form.type}
-                    onChange={updateField("type")}
-                    className={`${inputClass(false)} cursor-pointer appearance-none pr-10`}
-                  >
-                    <option value="percent">Percentage discount (%)</option>
-                    <option value="fixed">Fixed amount ($)</option>
-                  </select>
-                  <ChevronDownIcon className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                </div>
-                <p className="mt-1.5 text-xs text-slate-500">
-                  {form.type === "percent"
-                    ? "Takes a percentage off the order subtotal (max 90%)."
-                    : "Takes a fixed dollar amount off the order subtotal."}
-                </p>
-              </div>
-
-              {/* Value */}
-              <div>
-                <label
-                  htmlFor="coupon-value"
-                  className="mb-1.5 block text-sm font-medium text-slate-700"
-                >
-                  Discount Value ({form.type === "percent" ? "%" : "$"})
-                </label>
+            {/* Value */}
+            <div>
+              <label
+                htmlFor={FIELD_IDS.value}
+                className="mb-1.5 block text-sm font-medium text-slate-700"
+              >
+                Value
+              </label>
+              <div className="relative">
+                {form.type === "fixed" ? (
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
+                    $
+                  </span>
+                ) : null}
                 <input
-                  id="coupon-value"
+                  id={FIELD_IDS.value}
                   name="value"
                   type="text"
                   inputMode="decimal"
@@ -458,129 +487,170 @@ const AdminCouponsPage = () => {
                   placeholder={form.type === "percent" ? "10" : "5"}
                   aria-invalid={fieldErrors.value ? "true" : "false"}
                   aria-describedby={
-                    fieldErrors.value ? "coupon-value-error" : undefined
+                    fieldErrors.value ? "coupon-value-error" : "coupon-value-help"
                   }
-                  className={inputClass(Boolean(fieldErrors.value))}
+                  className={`${inputClass(
+                    Boolean(fieldErrors.value)
+                  )} ${form.type === "fixed" ? "pl-7" : "pr-8"}`}
                 />
-                <FieldError
-                  id="coupon-value-error"
-                  message={fieldErrors.value}
-                />
-              </div>
-
-              {/* Min Order */}
-              <div>
-                <label
-                  htmlFor="coupon-minOrder"
-                  className="mb-1.5 block text-sm font-medium text-slate-700"
-                >
-                  Min Order ($ optional)
-                </label>
-                <input
-                  id="coupon-minOrder"
-                  name="minOrder"
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={form.minOrder}
-                  onChange={updateField("minOrder")}
-                  placeholder="0"
-                  aria-invalid={fieldErrors.minOrder ? "true" : "false"}
-                  aria-describedby={
-                    fieldErrors.minOrder
-                      ? "coupon-minOrder-error"
-                      : "coupon-minOrder-help"
-                  }
-                  className={inputClass(Boolean(fieldErrors.minOrder))}
-                />
-                {fieldErrors.minOrder ? (
-                  <FieldError
-                    id="coupon-minOrder-error"
-                    message={fieldErrors.minOrder}
-                  />
-                ) : (
-                  <p
-                    id="coupon-minOrder-help"
-                    className="mt-1.5 text-xs text-slate-500"
-                  >
-                    Leave empty for no minimum order.
-                  </p>
-                )}
-              </div>
-
-              {/* Description */}
-              <div className="sm:col-span-2">
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="coupon-description"
-                    className="text-sm font-medium text-slate-700"
-                  >
-                    Description (optional)
-                  </label>
-                  <span className="text-[11px] text-slate-400">
-                    {form.description.trim().length}/120
+                {form.type === "percent" ? (
+                  <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
+                    %
                   </span>
-                </div>
-                <input
-                  id="coupon-description"
-                  name="description"
-                  type="text"
-                  autoComplete="off"
-                  maxLength={120}
-                  value={form.description}
-                  onChange={updateField("description")}
-                  placeholder="e.g. 10% off your first order"
-                  aria-invalid={fieldErrors.description ? "true" : "false"}
-                  aria-describedby={
-                    fieldErrors.description
-                      ? "coupon-description-error"
-                      : undefined
-                  }
-                  className={inputClass(Boolean(fieldErrors.description))}
-                />
-                <FieldError
-                  id="coupon-description-error"
-                  message={fieldErrors.description}
-                />
+                ) : null}
               </div>
+              {fieldErrors.value ? (
+                <FieldError id="coupon-value-error" message={fieldErrors.value} />
+              ) : (
+                <FieldHelp id="coupon-value-help">
+                  {form.type === "percent"
+                    ? "A percentage between 1 and 90."
+                    : "A dollar amount between $0.01 and $10,000."}
+                </FieldHelp>
+              )}
             </div>
 
-            {formError && (
-              <p
-                role="alert"
-                className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
+            {/* Min Order */}
+            <div>
+              <label
+                htmlFor={FIELD_IDS.minOrder}
+                className="mb-1.5 block text-sm font-medium text-slate-700"
               >
-                {formError}
-              </p>
-            )}
-
-            <div className="mt-6 flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center">
-              <button
-                type="submit"
-                disabled={creating}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 sm:min-w-40"
-              >
-                {creating ? (
-                  <>
-                    <SpinnerIcon />
-                    Creating...
-                  </>
-                ) : (
-                  "Create Coupon"
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={closeCreateForm}
-                disabled={creating}
-                className="inline-flex items-center justify-center rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
-              >
-                Cancel
-              </button>
+                Min Order ($)
+              </label>
+              <input
+                id={FIELD_IDS.minOrder}
+                name="minOrder"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                value={form.minOrder}
+                onChange={updateField("minOrder")}
+                placeholder="0"
+                aria-invalid={fieldErrors.minOrder ? "true" : "false"}
+                aria-describedby={
+                  fieldErrors.minOrder
+                    ? "coupon-minOrder-error"
+                    : "coupon-minOrder-help"
+                }
+                className={inputClass(Boolean(fieldErrors.minOrder))}
+              />
+              {fieldErrors.minOrder ? (
+                <FieldError
+                  id="coupon-minOrder-error"
+                  message={fieldErrors.minOrder}
+                />
+              ) : (
+                <FieldHelp id="coupon-minOrder-help">
+                  Leave empty or 0 for no minimum order.
+                </FieldHelp>
+              )}
             </div>
-          </form>
-        </section>
-      )}
+
+            {/* Expiry Date */}
+            <div>
+              <label
+                htmlFor={FIELD_IDS.expiryDate}
+                className="mb-1.5 block text-sm font-medium text-slate-700"
+              >
+                Expiry Date
+              </label>
+              <input
+                id={FIELD_IDS.expiryDate}
+                name="expiryDate"
+                type="date"
+                min={todayInput}
+                value={form.expiryDate}
+                onChange={updateField("expiryDate")}
+                aria-invalid={fieldErrors.expiryDate ? "true" : "false"}
+                aria-describedby={
+                  fieldErrors.expiryDate
+                    ? "coupon-expiryDate-error"
+                    : "coupon-expiryDate-help"
+                }
+                className={inputClass(Boolean(fieldErrors.expiryDate))}
+              />
+              {fieldErrors.expiryDate ? (
+                <FieldError
+                  id="coupon-expiryDate-error"
+                  message={fieldErrors.expiryDate}
+                />
+              ) : (
+                <FieldHelp id="coupon-expiryDate-help">
+                  Leave empty to never expire. Valid through the end of that
+                  day.
+                </FieldHelp>
+              )}
+            </div>
+
+            {/* Usage Limit */}
+            <div>
+              <label
+                htmlFor={FIELD_IDS.usageLimit}
+                className="mb-1.5 block text-sm font-medium text-slate-700"
+              >
+                Usage Limit
+              </label>
+              <input
+                id={FIELD_IDS.usageLimit}
+                name="usageLimit"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={form.usageLimit}
+                onChange={updateField("usageLimit")}
+                placeholder="Unlimited"
+                aria-invalid={fieldErrors.usageLimit ? "true" : "false"}
+                aria-describedby={
+                  fieldErrors.usageLimit
+                    ? "coupon-usageLimit-error"
+                    : "coupon-usageLimit-help"
+                }
+                className={inputClass(Boolean(fieldErrors.usageLimit))}
+              />
+              {fieldErrors.usageLimit ? (
+                <FieldError
+                  id="coupon-usageLimit-error"
+                  message={fieldErrors.usageLimit}
+                />
+              ) : (
+                <FieldHelp id="coupon-usageLimit-help">
+                  Leave empty for unlimited uses.
+                </FieldHelp>
+              )}
+            </div>
+          </div>
+
+          {formError && (
+            <p
+              role="alert"
+              className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
+            >
+              {formError}
+            </p>
+          )}
+
+          <div className="mt-6 flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center">
+            <button
+              type="submit"
+              disabled={creating}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 sm:min-w-44"
+            >
+              {creating ? (
+                <>
+                  <SpinnerIcon />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  <PlusIcon />
+                  Create Coupon
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </section>
 
       {error && (
         <ErrorState
@@ -595,17 +665,8 @@ const AdminCouponsPage = () => {
         <EmptyState
           icon={<TicketIcon className="h-8 w-8" />}
           title="No coupons yet"
-          description="Create your first discount code and it will be available to customers at checkout right away."
-        >
-          <button
-            type="button"
-            onClick={openCreateForm}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
-          >
-            <PlusIcon />
-            Add Coupon
-          </button>
-        </EmptyState>
+          description="Use the form above to create your first discount code. It will be available to customers at checkout right away."
+        />
       )}
 
       {!loading && !sessionPending && !error && hasCoupons && (
@@ -613,14 +674,27 @@ const AdminCouponsPage = () => {
           aria-labelledby="coupons-table-heading"
           className="mt-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm"
         >
-          <h2 id="coupons-table-heading" className="sr-only">
-            All coupons
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+            <div>
+              <h2
+                id="coupons-table-heading"
+                className="text-base font-bold text-slate-900 sm:text-lg"
+              >
+                All Coupons
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                Showing {formatCount(coupons.length)}{" "}
+                {coupons.length === 1 ? "coupon" : "coupons"}. Pause a coupon
+                to stop customers from applying it at checkout.
+              </p>
+            </div>
+          </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[880px] text-left text-sm">
+            <table className="w-full min-w-[940px] text-left text-sm">
               <caption className="sr-only">
-                Coupons with discount, minimum order, status and actions
+                Coupons with discount, minimum order, expiry date, usage, status
+                and actions
               </caption>
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -628,13 +702,16 @@ const AdminCouponsPage = () => {
                     Code
                   </th>
                   <th scope="col" className="px-4 py-3.5">
-                    Description
-                  </th>
-                  <th scope="col" className="px-4 py-3.5">
                     Discount
                   </th>
                   <th scope="col" className="px-4 py-3.5">
                     Min Order
+                  </th>
+                  <th scope="col" className="px-4 py-3.5">
+                    Expiry
+                  </th>
+                  <th scope="col" className="px-4 py-3.5">
+                    Usage
                   </th>
                   <th scope="col" className="px-4 py-3.5">
                     Status
@@ -647,9 +724,12 @@ const AdminCouponsPage = () => {
               <tbody className="divide-y divide-slate-100">
                 {coupons.map((coupon) => {
                   const isToggling = togglingId === coupon._id;
-                  const toggleLabel = coupon.active
-                    ? "Deactivate"
-                    : "Activate";
+                  const toggleLabel = coupon.active ? "Pause" : "Resume";
+                  const status = getCouponStatus(coupon);
+                  const usedCount = Math.max(Number(coupon.usedCount) || 0, 0);
+                  const hasLimit =
+                    coupon.usageLimit !== null &&
+                    coupon.usageLimit !== undefined;
 
                   return (
                     <tr
@@ -661,11 +741,6 @@ const AdminCouponsPage = () => {
                           {coupon.code}
                         </span>
                       </td>
-                      <td className="max-w-[280px] px-4 py-4 text-slate-600">
-                        {coupon.description || (
-                          <span className="text-slate-400">—</span>
-                        )}
-                      </td>
                       <td className="whitespace-nowrap px-4 py-4 font-bold text-slate-900">
                         {formatDiscount(coupon)}
                       </td>
@@ -673,24 +748,55 @@ const AdminCouponsPage = () => {
                         {Number(coupon.minOrder) > 0 ? (
                           formatCurrency(coupon.minOrder)
                         ) : (
-                          <span className="text-slate-400">No minimum</span>
+                          <span className="text-slate-400">None</span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-4">
+                        {coupon.expiryDate ? (
+                          <span className="font-medium tabular-nums text-slate-700">
+                            {coupon.expiryDate}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">Never</span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-4">
+                        {hasLimit ? (
+                          <>
+                            <span className="block font-bold tabular-nums text-slate-900">
+                              {formatCount(usedCount)}{" "}
+                              <span className="font-medium text-slate-400">
+                                / {formatCount(coupon.usageLimit)}
+                              </span>
+                            </span>
+                            <span className="block text-[11px] text-slate-500">
+                              {Math.max(
+                                (Number(coupon.usageLimit) || 0) - usedCount,
+                                0
+                              )}{" "}
+                              left
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="block font-bold tabular-nums text-slate-900">
+                              {formatCount(usedCount)}
+                            </span>
+                            <span className="block text-[11px] text-slate-500">
+                              Unlimited
+                            </span>
+                          </>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-4">
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                            coupon.active
-                              ? "bg-emerald-100 text-emerald-700"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${status.className}`}
                         >
                           <span
                             aria-hidden="true"
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              coupon.active ? "bg-emerald-500" : "bg-slate-400"
-                            }`}
+                            className={`h-1.5 w-1.5 rounded-full ${status.dot}`}
                           />
-                          {coupon.active ? "Active" : "Inactive"}
+                          {status.label}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-5 py-4 sm:px-6">
@@ -700,10 +806,14 @@ const AdminCouponsPage = () => {
                             onClick={() => handleToggleActive(coupon)}
                             disabled={rowBusy}
                             aria-label={`${toggleLabel} coupon ${coupon.code}`}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+                              coupon.active
+                                ? "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 focus-visible:ring-amber-400"
+                                : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 focus-visible:ring-emerald-500"
+                            }`}
                           >
                             {isToggling && (
-                              <SpinnerIcon className="h-3 w-3 text-emerald-600" />
+                              <SpinnerIcon className="h-3 w-3" />
                             )}
                             {isToggling ? "Saving..." : toggleLabel}
                           </button>
@@ -712,8 +822,9 @@ const AdminCouponsPage = () => {
                             onClick={() => openDeleteDialog(coupon)}
                             disabled={rowBusy}
                             aria-label={`Delete coupon ${coupon.code}`}
-                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-100 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
+                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-100 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                           >
+                            <TrashIcon className="h-3 w-3" />
                             Delete
                           </button>
                         </div>
@@ -726,8 +837,9 @@ const AdminCouponsPage = () => {
           </div>
 
           <p className="border-t border-slate-100 bg-slate-50/50 px-5 py-3 text-[11px] leading-relaxed text-slate-500 sm:px-6">
-            Showing {coupons.length} {coupons.length === 1 ? "coupon" : "coupons"}.
-            Deactivated coupons stay in the list but are rejected at checkout.
+            Showing {formatCount(coupons.length)}{" "}
+            {coupons.length === 1 ? "coupon" : "coupons"}. Paused, expired and
+            used up coupons stay in the list but are rejected at checkout.
             Deleting a coupon removes the code for good; past orders keep their
             discount.
           </p>

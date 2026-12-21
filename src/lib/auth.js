@@ -1,9 +1,24 @@
 import { betterAuth } from "better-auth";
-import { MongoClient } from "mongodb";
+import { APIError } from "better-auth/api";
+import { MongoClient, ObjectId } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 
 const client = new MongoClient(process.env.MONGODB_URL);
 const db = client.db('greenbasket-database');
+const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
+
+// Finds the account that is about to sign in so deactivated users can be stopped
+const findAccountForSession = async (userId) => {
+  const id = String(userId || "").trim();
+  if (!id) return null;
+
+  if (OBJECT_ID_PATTERN.test(id)) {
+    const user = await db.collection("user").findOne({ _id: new ObjectId(id) });
+    if (user) return user;
+  }
+
+  return db.collection("user").findOne({ _id: id });
+};
 
 export const auth = betterAuth({
   database: mongodbAdapter(db, {
@@ -17,7 +32,7 @@ export const auth = betterAuth({
       clientId: process.env.GOOGLE_CLIENT_ID, 
       clientSecret: process.env.GOOGLE_CLIENT_SECRET, 
     }, 
-  },
+  }, 
   user: {
     additionalFields: {
       // Better Auth only saves its built-in user fields by default. Declaring
@@ -36,6 +51,32 @@ export const auth = betterAuth({
             const role = String(value ?? "").trim().toLowerCase();
             return role === "manager" ? "manager" : "customer";
           },
+        },
+      },
+      // Admins can deactivate an account from the dashboard. Every new account
+      // starts active, and "input: false" keeps the browser from changing it.
+      active: {
+        type: "boolean",
+        required: false,
+        defaultValue: true,
+        input: false,
+      },
+    },
+  },
+  databaseHooks: {
+    session: {
+      create: {
+        // Runs right before a new sign-in session is saved. Returning/throwing
+        // here stops deactivated accounts from signing in again.
+        before: async (session) => {
+          const user = await findAccountForSession(session.userId);
+
+          if (user && (user.active === false || user.disabled === true)) {
+            throw new APIError("FORBIDDEN", {
+              message:
+                "This account has been deactivated. Please contact an administrator.",
+            });
+          }
         },
       },
     },

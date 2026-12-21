@@ -105,20 +105,48 @@ const icons = {
       <path d="M13 5v2M13 11v2M13 17v2" />
     </svg>
   ),
+  package: (
+    <svg {...iconProps}>
+      <path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z" />
+      <path d="m3 7 9 5 9-5M12 12v10" />
+    </svg>
+  ),
+  badge: (
+    <svg {...iconProps}>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="m16 11 2 2 4-4" />
+    </svg>
+  ),
 };
 
 const getNavItems = (role, cartCount, wishlistCount) => {
   if (role === "admin") {
     return [
-      { label: "Overview", href: "/dashboard/admin", icon: "chart" },
-      { label: "Managers", href: "/dashboard/admin/managers", icon: "users" },
-      { label: "Coupons", href: "/dashboard/admin/coupons", icon: "ticket" },
+      { label: "Admin Overview", href: "/dashboard/admin", icon: "chart" },
+      { label: "Manage Users", href: "/dashboard/admin/users", icon: "users" },
+      {
+        label: "Manage Managers",
+        href: "/dashboard/admin/managers",
+        icon: "badge",
+      },
+      { label: "Manage Stores", href: "/dashboard/admin/stores", icon: "store" },
+      {
+        label: "Manage Products",
+        href: "/dashboard/admin/products",
+        icon: "package",
+      },
+      {
+        label: "Manage Coupons",
+        href: "/dashboard/admin/coupons",
+        icon: "ticket",
+      },
       {
         label: "Transactions",
         href: "/dashboard/admin/transactions",
         icon: "card",
       },
-      { label: "Profile", href: "/dashboard/admin/profile", icon: "user" },
+      { label: "Admin Profile", href: "/dashboard/admin/profile", icon: "user" },
     ];
   }
 
