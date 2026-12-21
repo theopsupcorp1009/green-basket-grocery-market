@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { useQueryFilter } from "@/lib/useQueryFilter";
 import PaymentStatusBadge from "@/components/dashboard/PaymentStatusBadge";
 import {
   EmptyState,
@@ -28,7 +29,7 @@ const STATUS_ORDER = ["Paid", "Unpaid", "Failed", "Pending"];
 const getPaymentStatus = (transaction) =>
   transaction?.paymentStatus ? String(transaction.paymentStatus) : "Unpaid";
 
-const AdminTransactionsPage = () => {
+const AdminTransactionsContent = () => {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
 
@@ -36,7 +37,25 @@ const AdminTransactionsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
-  const [statusFilter, setStatusFilter] = useState("All");
+
+  // Counts are always derived from the transactions returned by the API
+  const counts = transactions.reduce((accumulator, transaction) => {
+    const status = getPaymentStatus(transaction);
+    accumulator[status] = (accumulator[status] || 0) + 1;
+    return accumulator;
+  }, {});
+
+  const extraStatuses = Object.keys(counts).filter(
+    (status) => !STATUS_ORDER.includes(status)
+  );
+  const knownStatuses = [...STATUS_ORDER, ...extraStatuses];
+
+  // Status filter lives in the URL (?status=Paid) so overview cards can link here
+  const [statusFilter, setStatusFilter] = useQueryFilter(
+    "status",
+    "All",
+    knownStatuses
+  );
 
   // Load every payment attempt (newest first) from the admin API
   useEffect(() => {
@@ -93,25 +112,20 @@ const AdminTransactionsPage = () => {
     return () => controller.abort();
   }, [userId, sessionPending, reloadKey]);
 
-  // Counts are always derived from the transactions returned by the API
-  const counts = transactions.reduce((accumulator, transaction) => {
-    const status = getPaymentStatus(transaction);
-    accumulator[status] = (accumulator[status] || 0) + 1;
-    return accumulator;
-  }, {});
-
-  const extraStatuses = Object.keys(counts).filter(
-    (status) => !STATUS_ORDER.includes(status)
-  );
-
   // Only offer statuses that currently have transactions (plus "All")
-  const filterStatuses = [...STATUS_ORDER, ...extraStatuses].filter(
+  const presentStatuses = knownStatuses.filter(
     (status) => counts[status] > 0
   );
 
-  const activeFilter = filterStatuses.includes(statusFilter)
-    ? statusFilter
-    : "All";
+  // A link can ask for a status with no rows yet (for example ?status=Paid
+  // when nothing has been paid). Keep it selected and show the friendly empty
+  // state instead of silently falling back to "All".
+  const activeFilter = statusFilter;
+
+  const filterStatuses =
+    activeFilter === "All" || presentStatuses.includes(activeFilter)
+      ? presentStatuses
+      : [...presentStatuses, activeFilter];
 
   const filteredTransactions =
     activeFilter === "All"
@@ -295,5 +309,17 @@ const AdminTransactionsPage = () => {
     </div>
   );
 };
+
+const AdminTransactionsPage = () => (
+  <Suspense
+    fallback={
+      <div className="w-full">
+        <TableSkeleton rows={6} />
+      </div>
+    }
+  >
+    <AdminTransactionsContent />
+  </Suspense>
+);
 
 export default AdminTransactionsPage;

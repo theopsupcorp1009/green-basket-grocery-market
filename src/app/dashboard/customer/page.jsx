@@ -457,6 +457,7 @@ const CustomerOverviewPage = () => {
               icon={<BagIcon className="h-5 w-5 sm:h-6 sm:w-6" />}
               iconBgClass="bg-emerald-50"
               iconTextClass="text-emerald-600"
+              href="/dashboard/customer/orders"
             />
             <StatCard
               label="Pending"
@@ -468,6 +469,7 @@ const CustomerOverviewPage = () => {
               icon={<ClockIcon className="h-5 w-5 sm:h-6 sm:w-6" />}
               iconBgClass="bg-amber-50"
               iconTextClass="text-amber-600"
+              href="/dashboard/customer/orders?status=Pending"
             />
             <StatCard
               label="Completed"
@@ -479,6 +481,7 @@ const CustomerOverviewPage = () => {
               icon={<CheckCircleIcon className="h-5 w-5 sm:h-6 sm:w-6" />}
               iconBgClass="bg-emerald-50"
               iconTextClass="text-emerald-600"
+              href="/dashboard/customer/orders?status=Delivered"
             />
             <StatCard
               label="Cancelled"
@@ -490,6 +493,7 @@ const CustomerOverviewPage = () => {
               icon={<BanIcon className="h-5 w-5 sm:h-6 sm:w-6" />}
               iconBgClass="bg-rose-50"
               iconTextClass="text-rose-600"
+              href="/dashboard/customer/orders?status=Cancelled"
             />
           </section>
 
@@ -799,58 +803,79 @@ const CustomerOverviewPage = () => {
                   Account Snapshot
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-                  A quick look at your GreenBasket activity.
+                  A quick look at your GreenBasket activity. Select a tile to
+                  open it.
                 </p>
 
-                <dl className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="rounded-xl bg-emerald-50/80 p-3.5">
-                    <dt className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <Link
+                    href="/dashboard/customer/orders?status=Delivered"
+                    title="Open delivered orders"
+                    className="group block rounded-xl bg-emerald-50/80 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                  >
+                    <span className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                       Total Spent
-                    </dt>
-                    <dd className="mt-1 break-words text-lg font-extrabold leading-tight text-slate-900 sm:text-xl">
+                      <ArrowUpRightIcon className="h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                    </span>
+                    <span className="mt-1 block break-words text-lg font-extrabold leading-tight text-slate-900 sm:text-xl">
                       {formatCurrency(stats.totalSpent)}
-                    </dd>
-                    <dd className="mt-0.5 text-[11px] font-medium text-slate-500">
+                    </span>
+                    <span className="mt-0.5 block text-[11px] font-medium text-slate-500">
                       On delivered orders
-                    </dd>
-                  </div>
+                    </span>
+                  </Link>
 
-                  <div className="rounded-xl bg-amber-50/80 p-3.5">
-                    <dt className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                  <Link
+                    href="/dashboard/customer/orders?status=Active"
+                    title="Open active orders"
+                    className="group block rounded-xl bg-amber-50/80 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                  >
+                    <span className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-amber-700">
                       Active Orders
-                    </dt>
-                    <dd className="mt-1 text-lg font-extrabold leading-tight text-slate-900 sm:text-xl">
+                      <ArrowUpRightIcon className="h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                    </span>
+                    <span className="mt-1 block text-lg font-extrabold leading-tight text-slate-900 sm:text-xl">
                       {formatCount(stats.activeOrders)}
-                    </dd>
-                    <dd className="mt-0.5 text-[11px] font-medium text-slate-500">
+                    </span>
+                    <span className="mt-0.5 block text-[11px] font-medium text-slate-500">
                       In progress right now
-                    </dd>
-                  </div>
+                    </span>
+                  </Link>
 
-                  <div className="rounded-xl bg-rose-50/70 p-3.5">
-                    <dt className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
+                  <Link
+                    href="/dashboard/customer/wishlist"
+                    title="Open my wishlist"
+                    className="group block rounded-xl bg-rose-50/70 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                  >
+                    <span className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-rose-700">
                       Wishlist
-                    </dt>
-                    <dd className="mt-1 text-lg font-extrabold leading-tight text-slate-900 sm:text-xl">
+                      <ArrowUpRightIcon className="h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                    </span>
+                    <span className="mt-1 block text-lg font-extrabold leading-tight text-slate-900 sm:text-xl">
                       {formatCount(wishlistCount)}
-                    </dd>
-                    <dd className="mt-0.5 text-[11px] font-medium text-slate-500">
+                    </span>
+                    <span className="mt-0.5 block text-[11px] font-medium text-slate-500">
                       Saved products
-                    </dd>
-                  </div>
+                    </span>
+                  </Link>
 
-                  <div className="rounded-xl bg-slate-50 p-3.5">
-                    <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <Link
+                    href="/dashboard/customer/cart"
+                    title="Open my cart"
+                    className="group block rounded-xl bg-slate-50 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                  >
+                    <span className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-600">
                       In Cart
-                    </dt>
-                    <dd className="mt-1 text-lg font-extrabold leading-tight text-slate-900 sm:text-xl">
+                      <ArrowUpRightIcon className="h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                    </span>
+                    <span className="mt-1 block text-lg font-extrabold leading-tight text-slate-900 sm:text-xl">
                       {formatCount(cartCount)}
-                    </dd>
-                    <dd className="mt-0.5 text-[11px] font-medium text-slate-500">
+                    </span>
+                    <span className="mt-0.5 block text-[11px] font-medium text-slate-500">
                       Items ready to order
-                    </dd>
-                  </div>
-                </dl>
+                    </span>
+                  </Link>
+                </div>
               </section>
             </div>
           </div>

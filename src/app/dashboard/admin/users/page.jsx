@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { useQueryFilter } from "@/lib/useQueryFilter";
 import AccountStatusBadge from "@/components/dashboard/AccountStatusBadge";
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import {
@@ -26,6 +27,8 @@ const ROLE_FILTERS = [
   { key: "manager", label: "Store Managers", role: "manager" },
   { key: "admin", label: "Admins", role: "admin" },
 ];
+
+const ROLE_KEYS = ROLE_FILTERS.map((filter) => filter.key);
 
 const ROLE_BADGES = {
   admin: { label: "Admin", className: "bg-indigo-100 text-indigo-700" },
@@ -52,12 +55,13 @@ const getInitials = (name) => {
     .toUpperCase();
 };
 
-const AdminUsersPage = () => {
+const AdminUsersContent = () => {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
 
   const [users, setUsers] = useState([]);
-  const [roleFilter, setRoleFilter] = useState("all");
+  // Role filter lives in the URL (?role=customer) so overview cards can link here
+  const [roleFilter, setRoleFilter] = useQueryFilter("role", "all", ROLE_KEYS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -485,5 +489,17 @@ const AdminUsersPage = () => {
     </div>
   );
 };
+
+const AdminUsersPage = () => (
+  <Suspense
+    fallback={
+      <div className="w-full">
+        <TableSkeleton rows={5} />
+      </div>
+    }
+  >
+    <AdminUsersContent />
+  </Suspense>
+);
 
 export default AdminUsersPage;

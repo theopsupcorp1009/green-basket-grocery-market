@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { useQueryFilter } from "@/lib/useQueryFilter";
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import PaymentStatusBadge from "@/components/dashboard/PaymentStatusBadge";
 import {
@@ -19,7 +20,12 @@ import {
   InfoIcon,
   SpinnerIcon,
 } from "@/components/dashboard/icons";
-import { formatCurrency, formatOrderDate, formatOrderNumber } from "@/lib/format";
+import {
+  formatCount,
+  formatCurrency,
+  formatOrderDate,
+  formatOrderNumber,
+} from "@/lib/format";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -37,6 +43,11 @@ const FALLBACK_STATUSES = [
   "Cancelled",
 ];
 
+// "Not Cancelled" is the list of orders that count toward Total Sales (the
+// overview API sums every order except Cancelled ones).
+const NOT_CANCELLED_FILTER = "Not Cancelled";
+const ORDER_FILTERS = ["All", ...FALLBACK_STATUSES, NOT_CANCELLED_FILTER];
+
 const isFinalStatus = (status) => FINAL_STATUSES.includes(status);
 
 // Active orders can move to any other status in the list. Delivered and
@@ -49,12 +60,18 @@ const getStatusOptions = (status, statuses) => {
   return statuses.includes(current) ? statuses : [current, ...statuses];
 };
 
-const ManageOrdersPage = () => {
+const ManageOrdersContent = () => {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
 
   const [store, setStore] = useState(null);
   const [orders, setOrders] = useState([]);
+  // Status filter lives in the URL (?status=Pending) so overview cards can link here
+  const [statusFilter, setStatusFilter] = useQueryFilter(
+    "status",
+    "All",
+    ORDER_FILTERS
+  );
   const [statusOptions, setStatusOptions] = useState(FALLBACK_STATUSES);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -235,6 +252,51 @@ const ManageOrdersPage = () => {
   const hasOrders = orders.length > 0;
   const lockAllSelects = Boolean(updatingOrderId) || cancelling;
 
+  // Counts always come from the orders returned by the API
+  const counts = orders.reduce(
+    (accumulator, order) => {
+      const status = order.status || "Pending";
+      accumulator.All += 1;
+      accumulator[status] = (accumulator[status] || 0) + 1;
+      if (status !== "Cancelled") {
+        accumulator[NOT_CANCELLED_FILTER] =
+          (accumulator[NOT_CANCELLED_FILTER] || 0) + 1;
+      }
+      return accumulator;
+    },
+    { All: 0 }
+  );
+
+  // Only show statuses that currently have orders (plus "All" and the sales
+  // filter). If the URL asks for a status with no orders yet, keep that pill
+  // visible with a 0 count so the empty state explains why nothing is listed.
+  const presentPills = [
+    "All",
+    ...FALLBACK_STATUSES.filter((status) => counts[status] > 0),
+    ...Object.keys(counts).filter(
+      (status) =>
+        status !== "All" &&
+        status !== NOT_CANCELLED_FILTER &&
+        !FALLBACK_STATUSES.includes(status)
+    ),
+    ...(counts[NOT_CANCELLED_FILTER] > 0 ? [NOT_CANCELLED_FILTER] : []),
+  ];
+  const filterPills =
+    statusFilter !== "All" && !presentPills.includes(statusFilter)
+      ? [...presentPills, statusFilter]
+      : presentPills;
+  const activeFilter = filterPills.includes(statusFilter)
+    ? statusFilter
+    : "All";
+  const filteredOrders =
+    activeFilter === "All"
+      ? orders
+      : activeFilter === NOT_CANCELLED_FILTER
+        ? orders.filter((order) => (order.status || "Pending") !== "Cancelled")
+        : orders.filter((order) => (order.status || "Pending") === activeFilter);
+
+  const orderWord = orders.length === 1 ? "order" : "orders";
+
   return (
     <div className="w-full">
       <PageHeader
@@ -260,15 +322,89 @@ const ManageOrdersPage = () => {
       )}
 
       {!loading && !sessionPending && !error && hasOrders && (
-        <section
-          aria-labelledby="manage-orders-heading"
-          className="mt-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm"
-        >
-          <h2 id="manage-orders-heading" className="sr-only">
-            Orders for {storeName || "your store"}
-          </h2>
+        <>
+          {/* Status filter pills with live counts */}
+          <div
+            role="group"
+            aria-label="Filter orders by status"
+            className="mt-6 flex flex-wrap items-center gap-2"
+          >
+            {filterPills.map((status) => {
+              const active = activeFilter === status;
 
-          <div className="overflow-x-auto">
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setStatusFilter(status)}
+                  aria-pressed={active}
+                  title={
+                    status === NOT_CANCELLED_FILTER
+                      ? "Every order except Cancelled — the orders counted in Total Sales"
+                      : undefined
+                  }
+                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 ${
+                    active
+                      ? "bg-emerald-600 text-white shadow-sm shadow-emerald-600/20"
+                      : "bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  {status}
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {formatCount(counts[status] || 0)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <section
+            aria-labelledby="manage-orders-heading"
+            className="mt-4 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+              <div>
+                <h2
+                  id="manage-orders-heading"
+                  className="text-base font-bold text-slate-900 sm:text-lg"
+                >
+                  {activeFilter === "All"
+                    ? "All Orders"
+                    : `${activeFilter} Orders`}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                  {activeFilter === "All"
+                    ? `Showing all ${formatCount(orders.length)} ${orderWord} for ${
+                        storeName || "your store"
+                      }.`
+                    : activeFilter === NOT_CANCELLED_FILTER
+                      ? `Showing ${formatCount(filteredOrders.length)} of ${formatCount(
+                          orders.length
+                        )} ${orderWord} — every order except Cancelled, which is what Total Sales counts.`
+                      : `Showing ${formatCount(filteredOrders.length)} of ${formatCount(
+                          orders.length
+                        )} ${orderWord}.`}
+                </p>
+              </div>
+
+              {activeFilter !== "All" && (
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("All")}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-emerald-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 sm:text-sm"
+                >
+                  View All Orders
+                </button>
+              )}
+            </div>
+
+            <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
               <caption className="sr-only">
                 Incoming orders for {storeName || "your store"} with payment
@@ -297,7 +433,31 @@ const ManageOrdersPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {orders.map((order) => {
+                {filteredOrders.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="px-5 py-12 text-center sm:px-6"
+                    >
+                      <p className="text-sm font-semibold text-slate-700">
+                        No {activeFilter.toLowerCase()} orders
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        None of your store&apos;s orders match this filter right
+                        now.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setStatusFilter("All")}
+                        className="mt-4 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-emerald-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                      >
+                        View All Orders
+                      </button>
+                    </td>
+                  </tr>
+                )}
+
+                {filteredOrders.map((order) => {
                   const currentStatus = order.status || "Pending";
                   const displayStatus = getDisplayStatus(order);
                   const final = isFinalStatus(currentStatus);
@@ -372,16 +532,17 @@ const ManageOrdersPage = () => {
             </table>
           </div>
 
-          <p className="flex items-start gap-1.5 border-t border-slate-100 bg-slate-50/50 px-5 py-3 text-[11px] leading-relaxed text-slate-500 sm:px-6">
-            <InfoIcon className="mt-0.5 shrink-0" />
-            <span>
-              Active orders can move through Pending, Confirmed, Processing,
-              Ready for Delivery and Out for Delivery until they are marked
-              Delivered. Delivered and Cancelled orders are final and can no
-              longer be changed.
-            </span>
-          </p>
-        </section>
+            <p className="flex items-start gap-1.5 border-t border-slate-100 bg-slate-50/50 px-5 py-3 text-[11px] leading-relaxed text-slate-500 sm:px-6">
+              <InfoIcon className="mt-0.5 shrink-0" />
+              <span>
+                Active orders can move through Pending, Confirmed, Processing,
+                Ready for Delivery and Out for Delivery until they are marked
+                Delivered. Delivered and Cancelled orders are final and can no
+                longer be changed.
+              </span>
+            </p>
+          </section>
+        </>
       )}
 
       {cancelTarget && (
@@ -411,5 +572,17 @@ const ManageOrdersPage = () => {
     </div>
   );
 };
+
+const ManageOrdersPage = () => (
+  <Suspense
+    fallback={
+      <div className="w-full">
+        <TableSkeleton rows={5} />
+      </div>
+    }
+  >
+    <ManageOrdersContent />
+  </Suspense>
+);
 
 export default ManageOrdersPage;

@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { useQueryFilter } from "@/lib/useQueryFilter";
 import OrderStatusBadge from "@/components/dashboard/OrderStatusBadge";
 import PaymentStatusBadge from "@/components/dashboard/PaymentStatusBadge";
 import {
@@ -26,6 +27,18 @@ const FILTER_ORDER = [
   "Delivered",
   "Cancelled",
 ];
+
+// An order is "active" while it is still being prepared or delivered (the same
+// statuses the overview API counts as Active Orders).
+const ACTIVE_FILTER = "Active";
+const ACTIVE_STATUSES = [
+  "Pending",
+  "Confirmed",
+  "Processing",
+  "Ready for Delivery",
+  "Out for Delivery",
+];
+const STATUS_FILTERS = [...FILTER_ORDER, ACTIVE_FILTER];
 
 const iconProps = {
   viewBox: "0 0 24 24",
@@ -118,7 +131,7 @@ const OrdersTableSkeleton = () => (
   </section>
 );
 
-const MyOrdersPage = () => {
+const MyOrdersContent = () => {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
 
@@ -126,7 +139,12 @@ const MyOrdersPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
-  const [statusFilter, setStatusFilter] = useState("All");
+  // Status filter lives in the URL (?status=Pending) so overview cards can link here
+  const [statusFilter, setStatusFilter] = useQueryFilter(
+    "status",
+    "All",
+    STATUS_FILTERS
+  );
 
   const [orderToCancel, setOrderToCancel] = useState(null);
   const [cancelling, setCancelling] = useState(false);
@@ -192,26 +210,43 @@ const MyOrdersPage = () => {
     (accumulator, order) => {
       const status = order.status || "Pending";
       accumulator[status] = (accumulator[status] || 0) + 1;
+      if (ACTIVE_STATUSES.includes(status)) {
+        accumulator[ACTIVE_FILTER] = (accumulator[ACTIVE_FILTER] || 0) + 1;
+      }
       return accumulator;
     },
     { All: orders.length }
   );
 
-  // Only show status filters that currently have orders (plus "All")
-  const filterPills = [
+  // Only show status filters that currently have orders (plus "All" and the
+  // Active filter). If the URL asks for a status with no orders yet, keep that
+  // pill visible with a 0 count so the empty state explains why nothing is listed.
+  const presentPills = [
     "All",
     ...FILTER_ORDER.slice(1).filter((status) => counts[status] > 0),
     ...Object.keys(counts).filter(
-      (status) => status !== "All" && !FILTER_ORDER.includes(status)
+      (status) =>
+        status !== "All" &&
+        status !== ACTIVE_FILTER &&
+        !FILTER_ORDER.includes(status)
     ),
+    ...(counts[ACTIVE_FILTER] > 0 ? [ACTIVE_FILTER] : []),
   ];
+  const filterPills =
+    statusFilter !== "All" && !presentPills.includes(statusFilter)
+      ? [...presentPills, statusFilter]
+      : presentPills;
   const activeFilter = filterPills.includes(statusFilter)
     ? statusFilter
     : "All";
   const filteredOrders =
     activeFilter === "All"
       ? orders
-      : orders.filter((order) => order.status === activeFilter);
+      : activeFilter === ACTIVE_FILTER
+        ? orders.filter((order) =>
+            ACTIVE_STATUSES.includes(order.status || "Pending")
+          )
+        : orders.filter((order) => order.status === activeFilter);
 
   const openCancelDialog = (order) => {
     setCancelError("");
@@ -630,5 +665,17 @@ const MyOrdersPage = () => {
     </div>
   );
 };
+
+const MyOrdersPage = () => (
+  <Suspense
+    fallback={
+      <div className="w-full">
+        <OrdersTableSkeleton />
+      </div>
+    }
+  >
+    <MyOrdersContent />
+  </Suspense>
+);
 
 export default MyOrdersPage;

@@ -32,6 +32,7 @@ import {
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 // Platform-wide cards shown on the admin overview (same order as the design).
+// Each href opens the matching dashboard view, already filtered where it makes sense.
 const STAT_CARDS = [
   {
     key: "totalCustomers",
@@ -40,6 +41,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-teal-50",
     iconTextClass: "text-teal-600",
     format: formatCount,
+    href: "/dashboard/admin/users?role=customer",
   },
   {
     key: "totalManagers",
@@ -48,6 +50,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-indigo-50",
     iconTextClass: "text-indigo-600",
     format: formatCount,
+    href: "/dashboard/admin/managers",
   },
   {
     key: "totalStores",
@@ -56,6 +59,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-emerald-50",
     iconTextClass: "text-emerald-600",
     format: formatCount,
+    href: "/dashboard/admin/stores",
   },
   {
     key: "totalProducts",
@@ -64,6 +68,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-violet-50",
     iconTextClass: "text-violet-600",
     format: formatCount,
+    href: "/dashboard/admin/products",
   },
   {
     key: "totalOrders",
@@ -72,6 +77,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-sky-50",
     iconTextClass: "text-sky-600",
     format: formatCount,
+    href: "/dashboard/admin/orders",
   },
   {
     key: "pendingOrders",
@@ -80,6 +86,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-amber-50",
     iconTextClass: "text-amber-500",
     format: formatCount,
+    href: "/dashboard/admin/orders?status=Pending",
   },
   {
     key: "deliveredOrders",
@@ -88,6 +95,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-emerald-50",
     iconTextClass: "text-emerald-600",
     format: formatCount,
+    href: "/dashboard/admin/orders?status=Delivered",
   },
   {
     key: "totalRevenue",
@@ -96,6 +104,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-rose-50",
     iconTextClass: "text-rose-500",
     format: formatCurrency,
+    href: "/dashboard/admin/transactions?status=Paid",
   },
 ];
 
@@ -223,6 +232,7 @@ const AdminOverviewPage = () => {
                   icon={<Icon className="h-6 w-6 sm:h-7 sm:w-7" />}
                   iconBgClass={card.iconBgClass}
                   iconTextClass={card.iconTextClass}
+                  href={card.href}
                 />
               );
             })}

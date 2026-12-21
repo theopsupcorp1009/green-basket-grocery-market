@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { useQueryFilter } from "@/lib/useQueryFilter";
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import {
   EmptyState,
@@ -26,6 +27,33 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const FALLBACK_IMAGE =
   "https://placehold.co/112x112/ECFDF5/059669?text=Item";
 
+// Stock filter tabs shown above the store products table. The keys match the
+// overview cards: ?stock=available / low / out.
+const STOCK_FILTERS = [
+  { key: "all", label: "All Products" },
+  { key: "available", label: "Available" },
+  { key: "low", label: "Low Stock" },
+  { key: "out", label: "Out of Stock" },
+];
+const STOCK_KEYS = STOCK_FILTERS.map((filter) => filter.key);
+
+// Same rules as the manager overview API: out = 0 or less, low = 1..threshold,
+// available = anything above 0 (so Available includes the low stock products,
+// which is why Available + Out of Stock always equals Total Products).
+const isOutOfStock = (product) => (Number(product?.stock) || 0) <= 0;
+
+const isLowStock = (product, threshold) => {
+  const stock = Number(product?.stock) || 0;
+  return stock > 0 && stock <= threshold;
+};
+
+const matchesStockFilter = (product, filter, threshold) => {
+  if (filter === "available") return !isOutOfStock(product);
+  if (filter === "low") return isLowStock(product, threshold);
+  if (filter === "out") return isOutOfStock(product);
+  return true;
+};
+
 const getFinalPrice = (product) => {
   const price = Number(product?.price) || 0;
   const discount = Number(product?.discountPrice);
@@ -43,12 +71,14 @@ const getFinalPrice = (product) => {
   return { finalPrice: price, hasDiscount: false };
 };
 
-const MyStorePage = () => {
+const MyStoreContent = () => {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
 
   const [store, setStore] = useState(null);
   const [products, setProducts] = useState([]);
+  // Stock filter lives in the URL (?stock=low) so overview cards can link here
+  const [stockFilter, setStockFilter] = useQueryFilter("stock", "all", STOCK_KEYS);
   const [lowStockThreshold, setLowStockThreshold] = useState(
     LOW_STOCK_THRESHOLD
   );
@@ -173,6 +203,29 @@ const MyStorePage = () => {
 
   const hasProducts = products.length > 0;
 
+  // Counts always come from the products returned by the API
+  const stockCounts = products.reduce(
+    (counts, product) => {
+      counts.all += 1;
+      if (!isOutOfStock(product)) counts.available += 1;
+      if (isLowStock(product, lowStockThreshold)) counts.low += 1;
+      if (isOutOfStock(product)) counts.out += 1;
+      return counts;
+    },
+    { all: 0, available: 0, low: 0, out: 0 }
+  );
+
+  const activeStock =
+    STOCK_FILTERS.find((filter) => filter.key === stockFilter) ||
+    STOCK_FILTERS[0];
+
+  const filteredProducts = products.filter((product) =>
+    matchesStockFilter(product, stockFilter, lowStockThreshold)
+  );
+
+  const hasFilteredProducts = filteredProducts.length > 0;
+  const productWord = products.length === 1 ? "product" : "products";
+
   return (
     <div className="w-full">
       <PageHeader
@@ -214,15 +267,75 @@ const MyStorePage = () => {
       )}
 
       {!loading && !sessionPending && !error && hasProducts && (
-        <section
-          aria-labelledby="store-products-heading"
-          className="mt-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm"
-        >
-          <h2 id="store-products-heading" className="sr-only">
-            Products in {storeName || "your store"}
-          </h2>
+        <>
+          {/* Stock filter pills with live counts */}
+          <div
+            role="group"
+            aria-label="Filter products by stock"
+            className="mt-6 flex flex-wrap items-center gap-2"
+          >
+            {STOCK_FILTERS.map((filter) => {
+              const active = activeStock.key === filter.key;
 
-          <div className="overflow-x-auto">
+              return (
+                <button
+                  key={filter.key}
+                  type="button"
+                  onClick={() => setStockFilter(filter.key)}
+                  aria-pressed={active}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 ${
+                    active
+                      ? "bg-emerald-600 text-white shadow-sm shadow-emerald-600/20"
+                      : "bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  {filter.label}
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {formatCount(stockCounts[filter.key] || 0)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <section
+            aria-labelledby="store-products-heading"
+            className="mt-4 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+              <div>
+                <h2
+                  id="store-products-heading"
+                  className="text-base font-bold text-slate-900 sm:text-lg"
+                >
+                  {stockFilter === "all"
+                    ? `Products in ${storeName || "your store"}`
+                    : `${activeStock.label} in ${storeName || "your store"}`}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                  Showing {formatCount(filteredProducts.length)} of{" "}
+                  {formatCount(products.length)} {productWord}.
+                </p>
+              </div>
+
+              {stockFilter !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => setStockFilter("all")}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-emerald-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 sm:text-sm"
+                >
+                  View All Products
+                </button>
+              )}
+            </div>
+
+            <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
               <caption className="sr-only">
                 Products in {storeName || "your store"} with price, stock and
@@ -248,7 +361,31 @@ const MyStorePage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {products.map((product) => {
+                {!hasFilteredProducts && (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="px-5 py-12 text-center sm:px-6"
+                    >
+                      <p className="text-sm font-semibold text-slate-700">
+                        No {activeStock.label.toLowerCase()} products
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        None of the products in {storeName || "your store"}{" "}
+                        match this stock filter right now.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setStockFilter("all")}
+                        className="mt-4 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-emerald-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                      >
+                        View All Products
+                      </button>
+                    </td>
+                  </tr>
+                )}
+
+                {filteredProducts.map((product) => {
                   const imageSrc = product.image || FALLBACK_IMAGE;
                   const { finalPrice, hasDiscount } = getFinalPrice(product);
                   const stock = Number(product.stock) || 0;
@@ -337,13 +474,14 @@ const MyStorePage = () => {
             </table>
           </div>
 
-          <p className="border-t border-slate-100 bg-slate-50/50 px-5 py-3 text-[11px] text-slate-500 sm:px-6">
-            Showing {formatCount(products.length)}{" "}
-            {products.length === 1 ? "product" : "products"} in{" "}
-            {storeName || "your store"}. Products are visible to customers as
-            soon as they are added.
-          </p>
-        </section>
+            <p className="border-t border-slate-100 bg-slate-50/50 px-5 py-3 text-[11px] text-slate-500 sm:px-6">
+              Showing {formatCount(filteredProducts.length)} of{" "}
+              {formatCount(products.length)} {productWord} in{" "}
+              {storeName || "your store"}. Products are visible to customers as
+              soon as they are added.
+            </p>
+          </section>
+        </>
       )}
 
       {productToDelete && (
@@ -373,5 +511,17 @@ const MyStorePage = () => {
     </div>
   );
 };
+
+const MyStorePage = () => (
+  <Suspense
+    fallback={
+      <div className="w-full">
+        <TableSkeleton rows={6} />
+      </div>
+    }
+  >
+    <MyStoreContent />
+  </Suspense>
+);
 
 export default MyStorePage;

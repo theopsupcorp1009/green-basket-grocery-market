@@ -26,6 +26,7 @@ import { formatCount, formatCurrency } from "@/lib/format";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 // The eight overview cards, in the same order as the store manager design.
+// Each href opens the matching dashboard view, already filtered where it makes sense.
 const STAT_CARDS = [
   {
     key: "totalProducts",
@@ -34,6 +35,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-emerald-50",
     iconTextClass: "text-emerald-600",
     format: formatCount,
+    href: "/dashboard/manager/my-store",
   },
   {
     key: "available",
@@ -42,6 +44,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-emerald-50",
     iconTextClass: "text-emerald-600",
     format: formatCount,
+    href: "/dashboard/manager/my-store?stock=available",
   },
   {
     key: "lowStock",
@@ -50,6 +53,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-amber-50",
     iconTextClass: "text-amber-500",
     format: formatCount,
+    href: "/dashboard/manager/my-store?stock=low",
   },
   {
     key: "outOfStock",
@@ -58,6 +62,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-rose-50",
     iconTextClass: "text-rose-500",
     format: formatCount,
+    href: "/dashboard/manager/my-store?stock=out",
   },
   {
     key: "totalOrders",
@@ -66,6 +71,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-sky-50",
     iconTextClass: "text-sky-600",
     format: formatCount,
+    href: "/dashboard/manager/orders",
   },
   {
     key: "pendingOrders",
@@ -74,6 +80,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-indigo-50",
     iconTextClass: "text-indigo-600",
     format: formatCount,
+    href: "/dashboard/manager/orders?status=Pending",
   },
   {
     key: "completedOrders",
@@ -82,6 +89,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-emerald-50",
     iconTextClass: "text-emerald-600",
     format: formatCount,
+    href: "/dashboard/manager/orders?status=Delivered",
   },
   {
     key: "totalSales",
@@ -90,6 +98,7 @@ const STAT_CARDS = [
     iconBgClass: "bg-emerald-50",
     iconTextClass: "text-emerald-600",
     format: formatCurrency,
+    href: "/dashboard/manager/orders?status=Not%20Cancelled",
   },
 ];
 
@@ -216,6 +225,7 @@ const ManagerOverviewPage = () => {
                   icon={<Icon className="h-6 w-6 sm:h-7 sm:w-7" />}
                   iconBgClass={card.iconBgClass}
                   iconTextClass={card.iconTextClass}
+                  href={card.href}
                 />
               );
             })}

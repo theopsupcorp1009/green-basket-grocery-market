@@ -137,6 +137,11 @@ const getNavItems = (role, cartCount, wishlistCount) => {
         icon: "package",
       },
       {
+        label: "Manage Orders",
+        href: "/dashboard/admin/orders",
+        icon: "bag",
+      },
+      {
         label: "Manage Coupons",
         href: "/dashboard/admin/coupons",
         icon: "ticket",
