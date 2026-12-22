@@ -24,20 +24,23 @@ export const auth = betterAuth({
   database: mongodbAdapter(db, {
     client,
   }),
-  emailAndPassword: { 
+  trustedOrigins: [
+    "https://green-basket-grocery-market.vercel.app",
+  ],
+  emailAndPassword: {
     enabled: true,
     // No email provider is wired up for this project yet, so the reset link is
     // written to the server log. Open it in the browser to choose a new password.
     sendResetPassword: async ({ user, url }) => {
       console.log(`[auth] Password reset link for ${user.email}: ${url}`);
     },
-  }, 
-  socialProviders: { 
-    google: { 
-      clientId: process.env.GOOGLE_CLIENT_ID, 
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET, 
-    }, 
-  }, 
+  },
+  socialProviders: {
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    },
+  },
   user: {
     additionalFields: {
       // Better Auth only saves its built-in user fields by default. Declaring
