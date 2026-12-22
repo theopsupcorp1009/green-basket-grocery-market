@@ -25,7 +25,7 @@ export const auth = betterAuth({
     client,
   }),
   trustedOrigins: [
-    "https://green-basket-grocery-market.vercel.app",
+    process.env.CLIENT_URL,
   ],
   emailAndPassword: {
     enabled: true,
