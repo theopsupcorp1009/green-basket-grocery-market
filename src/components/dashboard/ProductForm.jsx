@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { notFound, useRouter } from "next/navigation";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
@@ -425,6 +425,13 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
   const heading = isEdit ? "Edit Product" : "Add Product";
   const submitLabel = isEdit ? "Save Changes" : "Add Product";
   const busy = saving || uploadingImage;
+
+  // Edit pages: the product id from the URL is not in the API response for
+  // this store. Hand off to the dashboard-scoped 404 page.
+  if (missingProduct && !loading && !loadError) {
+    notFound();
+  }
+
   // Stay on the skeleton until the session and the store details are ready
   const showSkeleton = (sessionPending || !userId || loading) && !loadError && !missingProduct;
   const showForm = Boolean(userId) && !sessionPending && !loading && !loadError && !missingProduct;
@@ -458,24 +465,6 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
           message={loadError}
           onRetry={() => setReloadKey((key) => key + 1)}
         />
-      )}
-
-      {missingProduct && !loading && !loadError && (
-        <ErrorState
-          title="Product not found"
-          message={
-            isAdmin
-              ? "This product doesn't exist anymore. It may have been deleted."
-              : "This product doesn't exist in your store. It may have been deleted or belong to a different store."
-          }
-        >
-          <Link
-            href={listHref}
-            className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
-          >
-            {listLabel}
-          </Link>
-        </ErrorState>
       )}
 
       {showSkeleton && <FormSkeleton />}

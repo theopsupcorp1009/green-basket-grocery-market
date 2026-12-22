@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useParams, usePathname, useRouter } from "next/navigation";
+import { notFound, useParams, usePathname, useRouter } from "next/navigation";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
 import { useCart } from "@/context/CartContext";
 import { isImgBBImage } from "@/lib/upload";
 import ProductCard from "@/components/shop/ProductCard";
+import { ProductDetailsSkeleton } from "@/components/common/Skeletons";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const FALLBACK_IMAGE =
@@ -70,29 +71,6 @@ const StoreIcon = () => (
     <path d="M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
     <path d="M9 20v-5h6v5" />
   </svg>
-);
-
-const ProductDetailsSkeleton = () => (
-  <div className="min-h-screen w-full bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
-    <div className="mx-auto max-w-7xl animate-pulse">
-      <div className="h-4 w-28 rounded-full bg-slate-200" />
-      <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
-        <div className="aspect-[4/3] rounded-3xl bg-slate-200" />
-        <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-8">
-          <div className="h-6 w-24 rounded-full bg-slate-200" />
-          <div className="mt-4 h-8 w-3/4 rounded-full bg-slate-200" />
-          <div className="mt-3 h-4 w-1/2 rounded-full bg-slate-200" />
-          <div className="mt-6 h-10 w-1/3 rounded-full bg-slate-200" />
-          <div className="mt-6 space-y-2">
-            <div className="h-4 w-full rounded-full bg-slate-200" />
-            <div className="h-4 w-5/6 rounded-full bg-slate-200" />
-          </div>
-          <div className="mt-6 h-24 w-full rounded-2xl bg-slate-200" />
-          <div className="mt-6 h-12 w-full rounded-xl bg-slate-200" />
-        </div>
-      </div>
-    </div>
-  </div>
 );
 
 const ProductDetails = () => {
@@ -205,27 +183,9 @@ const ProductDetails = () => {
     (item) => String(item._id || item.id) === String(id)
   );
 
+  // The product id is not in the API catalogue: render the shop-scoped 404 page
   if (!product) {
-    return (
-      <div className="flex min-h-[60vh] w-full flex-col items-center justify-center bg-slate-50 px-4 text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
-          <StoreIcon />
-        </span>
-        <h1 className="mt-4 text-2xl font-extrabold text-slate-900">
-          Product not found
-        </h1>
-        <p className="mt-1 max-w-md text-sm text-slate-500">
-          This product may have been removed or the link is incorrect.
-        </p>
-        <Link
-          href="/shop"
-          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
-        >
-          <ArrowLeftIcon />
-          Back to Shop
-        </Link>
-      </div>
-    );
+    notFound();
   }
 
   const productId = product._id || product.id;

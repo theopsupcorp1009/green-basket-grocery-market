@@ -533,7 +533,7 @@ const ManageOrdersContent = () => {
           </div>
 
             <p className="flex items-start gap-1.5 border-t border-slate-100 bg-slate-50/50 px-5 py-3 text-[11px] leading-relaxed text-slate-500 sm:px-6">
-              <InfoIcon className="mt-0.5 shrink-0" />
+              <InfoIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
                 Active orders can move through Pending, Confirmed, Processing,
                 Ready for Delivery and Out for Delivery until they are marked

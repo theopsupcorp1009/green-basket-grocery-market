@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { notFound, useSearchParams } from "next/navigation";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
@@ -349,9 +349,20 @@ const CheckoutResultContent = () => {
 
   const canQuery = Boolean(userId && orderId);
   const showLoading = sessionPending || (canQuery && loading);
-  const errorKey = !canQuery ? "missing" : loadErrorType || "not_found";
-  const showError =
-    !showLoading && (!canQuery || Boolean(loadErrorType) || !order);
+  // No order id in the URL, or the API says the order doesn't exist / isn't
+  // owned by this customer: render the dashboard-scoped 404 page.
+  const orderMissing =
+    !showLoading &&
+    (!canQuery ||
+      loadErrorType === "not_found" ||
+      (!loadErrorType && !order));
+
+  if (orderMissing) {
+    notFound();
+  }
+
+  const errorKey = loadErrorType || "load_failed";
+  const showError = !showLoading && loadErrorType === "load_failed";
   const showOrder = !showLoading && !showError && Boolean(order);
 
   const view = showOrder ? getResultView(order) : null;

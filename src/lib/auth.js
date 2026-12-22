@@ -25,7 +25,12 @@ export const auth = betterAuth({
     client,
   }),
   emailAndPassword: { 
-    enabled: true, 
+    enabled: true,
+    // No email provider is wired up for this project yet, so the reset link is
+    // written to the server log. Open it in the browser to choose a new password.
+    sendResetPassword: async ({ user, url }) => {
+      console.log(`[auth] Password reset link for ${user.email}: ${url}`);
+    },
   }, 
   socialProviders: { 
     google: { 
