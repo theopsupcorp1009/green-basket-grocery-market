@@ -7,24 +7,6 @@ import { authClient } from "@/lib/auth-client";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
-const credentials = [
-  {
-    label: "Admin",
-    email: "admin@greenbasket.io",
-    password: "Admin@123",
-  },
-  {
-    label: "Store Manager",
-    email: "manager@greenbasket.io",
-    password: "Manager@123",
-  },
-  {
-    label: "Customer",
-    email: "alex@greenbasket.io",
-    password: "Green@123",
-  },
-];
-
 const GoogleIcon = () => (
   <svg className="h-4 w-4" viewBox="0 0 48 48" aria-hidden="true">
     <path
@@ -62,7 +44,6 @@ const getRedirectPath = () => {
 const SignInPage = () => {
   const router = useRouter();
 
-  const [showCredentials, setShowCredentials] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState({});
@@ -139,12 +120,6 @@ const SignInPage = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const fillCredentials = (credential) => {
-    setEmail(credential.email);
-    setPassword(credential.password);
-    setErrors({});
   };
 
   const handleSignUpWithGoogle = async () => {
@@ -261,71 +236,6 @@ const SignInPage = () => {
             Register here
           </Link>
         </p>
-
-        {/* Testing Credentials */}
-        <div className="mt-5 border-t border-slate-200 pt-1">
-          <button
-            type="button"
-            onClick={() => setShowCredentials(!showCredentials)}
-            className="flex w-full items-center justify-between gap-2 py-3 text-left"
-          >
-            <span className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-              <svg
-                className="h-4 w-4 text-emerald-600"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="7.5" cy="15.5" r="4.5" />
-                <path d="m11 12 9-9M17 6l3 3M14 9l2 2" />
-              </svg>
-              Submission Credentials (Testing)
-            </span>
-            <svg
-              className={`h-4 w-4 text-slate-500 transition-transform ${
-                showCredentials ? "" : "rotate-180"
-              }`}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="m6 15 6-6 6 6" />
-            </svg>
-          </button>
-
-          {showCredentials && (
-            <div className="rounded-xl border border-slate-200 p-4">
-              <ul className="space-y-3">
-                {credentials.map((credential) => (
-                  <li
-                    key={credential.label}
-                    className="flex items-center justify-between gap-3 text-xs text-slate-600 sm:text-[13px]"
-                  >
-                    <span>
-                      <span className="font-bold text-slate-700">
-                        {credential.label}:
-                      </span>{" "}
-                      {credential.email} / {credential.password}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => fillCredentials(credential)}
-                      className="shrink-0 text-xs font-semibold text-emerald-600 hover:text-emerald-700"
-                    >
-                      Fill
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
       </div>
 
       <ToastContainer position="top-center" autoClose={1000} />
