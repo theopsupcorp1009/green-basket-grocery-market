@@ -102,12 +102,20 @@ full payment flow, security checks and IPN setup.
    and returns the hosted `redirectUrl`; the browser is sent to SSLCommerz.
 3. After payment, SSLCommerz POSTs the browser to `/api/payments/success`, `/fail` or
    `/cancel` on the backend. The backend validates successful payments with the
-   SSLCommerz validator API (transaction id, amount, currency), updates the order and
-   transaction, counts the coupon once on first success, and redirects to
-   `/dashboard/customer/checkout/result`.
-4. The result page loads the saved order and shows **Payment Successful!**,
-   **Payment Failed**, **Payment Cancelled** or **Payment Pending** (with a
-   **Refresh Status** button). The cart is cleared only on success.
+   SSLCommerz validator API (transaction id, amount, currency), cross-checks fail /
+   cancel callbacks with the gateway's transaction-query API, updates the order and
+   transaction, counts the coupon once on first validated success, and redirects to
+   `/dashboard/customer/checkout/result`. A validated payment always wins over an
+   earlier unverified fail/cancel, and a paid order is never downgraded.
+4. The result page loads the saved order (never the URL `status`) and shows **Payment
+   Successful!**, **Payment Failed**, **Payment Cancelled** or **Payment Pending**.
+   While an online order is pending it automatically polls
+   `POST /api/payments/reconcile` (which only marks the order paid after real gateway
+   validation) and the **Refresh Status** button checks immediately, so the page
+   updates to the final outcome in real time. The cart is cleared only on success.
+
+The sign-in page is a plain email/password + Google sign-in form; no demo accounts
+are listed in the UI.
 
 ### Sandbox test payment
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { notFound, useSearchParams } from "next/navigation";
 import { ToastContainer, toast } from "react-toastify";
@@ -188,9 +188,11 @@ const getResultView = (order) => {
     tone: "amber",
     icon: "clock",
     title: "Payment Pending",
-    message: `We haven't received a final confirmation from SSLCommerz for order ${orderLabel} yet. If you completed the payment, it can take a moment — refresh the status or check My Orders.`,
+    message: `We haven't received a final confirmation from SSLCommerz for order ${orderLabel} yet. If you completed the payment, this page checks the gateway automatically and updates the moment it is confirmed — or refresh the status below or check My Orders.`,
   };
 };
+
+const STATUS_POLL_INTERVAL_MS = 4000;
 
 const getResultActions = (outcome) => {
   if (outcome === "success") {
@@ -278,6 +280,8 @@ const CheckoutResultContent = () => {
   const [loading, setLoading] = useState(true);
   const [loadErrorType, setLoadErrorType] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [statusCheckedAt, setStatusCheckedAt] = useState(null);
 
   // Load the order from the API so the screen always shows the saved outcome
   useEffect(() => {
@@ -331,6 +335,105 @@ const CheckoutResultContent = () => {
 
     return () => controller.abort();
   }, [userId, sessionPending, orderId, reloadKey]);
+
+  const awaitingGateway = Boolean(
+    order &&
+      order.paymentMethod === "SSLCommerz" &&
+      order.paymentOutcome === "pending"
+  );
+  const activeTransactionId = order?.transactionId || "";
+
+  // Asks the backend to reconcile a pending SSLCommerz order with the real
+  // gateway state. The backend only moves the order to Paid when SSLCommerz
+  // confirms a validated payment, so this just reflects the saved truth and can
+  // never mark an order paid on its own.
+  const reconcilePayment = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!userId || !orderId || !activeTransactionId) return;
+
+      if (!silent) setCheckingStatus(true);
+
+      try {
+        const response = await fetch(`${API_URL}/api/payments/reconcile`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId,
+            orderId,
+            txn: activeTransactionId,
+          }),
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok || !data?.order) return;
+
+        setOrder((current) => {
+          if (!current) return data.order;
+          // Only replace when something actually changed so polling does not
+          // needlessly re-render the page every few seconds.
+          if (
+            current.paymentOutcome === data.order.paymentOutcome &&
+            current.paymentStatus === data.order.paymentStatus &&
+            current.status === data.order.status &&
+            current.paidAt === data.order.paidAt
+          ) {
+            return current;
+          }
+          return data.order;
+        });
+        setStatusCheckedAt(Date.now());
+      } catch {
+        // Network hiccup: keep showing the saved order and let the next check retry
+      } finally {
+        if (!silent) setCheckingStatus(false);
+      }
+    },
+    [userId, orderId, activeTransactionId]
+  );
+
+  // While an online payment is still pending, check the gateway state right
+  // away and then keep polling so the page turns into the final outcome in
+  // real time (the interval stops as soon as the order leaves "pending").
+  useEffect(() => {
+    if (!awaitingGateway || !userId || !orderId || !activeTransactionId) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const check = () => {
+      if (cancelled) return;
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      ) {
+        return;
+      }
+      reconcilePayment({ silent: true });
+    };
+
+    check();
+    const intervalId = window.setInterval(check, STATUS_POLL_INTERVAL_MS);
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [awaitingGateway, activeTransactionId, userId, orderId, reconcilePayment]);
+
+  const handleRefreshStatus = async () => {
+    if (awaitingGateway && activeTransactionId) {
+      await reconcilePayment();
+      return;
+    }
+    setReloadKey((key) => key + 1);
+  };
 
   // Clear the saved cart once the order is confirmed (paid online or Cash on Delivery)
   useEffect(() => {
@@ -628,14 +731,27 @@ const CheckoutResultContent = () => {
               </div>
 
               {view.outcome === "pending" && canQuery && (
-                <div className="mt-4 flex justify-center">
+                <div className="mt-4 flex flex-col items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setReloadKey((key) => key + 1)}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800 transition-colors hover:border-amber-300 hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
+                    onClick={handleRefreshStatus}
+                    disabled={checkingStatus}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800 transition-colors hover:border-amber-300 hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Refresh Status
+                    {checkingStatus && (
+                      <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber-300 border-t-amber-700" />
+                    )}
+                    {checkingStatus ? "Checking Status..." : "Refresh Status"}
                   </button>
+                  {awaitingGateway && (
+                    <p aria-live="polite" className="text-[11px] text-slate-500">
+                      {statusCheckedAt
+                        ? `Checked with SSLCommerz at ${new Date(
+                            statusCheckedAt
+                          ).toLocaleTimeString()} — checking again automatically.`
+                        : "Checking with SSLCommerz automatically."}
+                    </p>
+                  )}
                 </div>
               )}
 
