@@ -1,36 +1,149 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# GreenBasket — Smart Grocery Marketplace & Delivery
 
-## Getting Started
+GreenBasket is a full-stack grocery marketplace built with **Next.js (App Router)** and
+**Express + MongoDB**. It has a customer storefront and dashboard, a store manager
+dashboard and a platform admin dashboard, with **SSLCommerz hosted checkout** and
+**Cash on Delivery** payments.
 
-First, run the development server:
+Backend repository: [green-basket-server](https://github.com/theopsupcorp1009/green-basket-server)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Features
+
+- **Storefront** — home page with hero carousel, category browsing, how-it-works,
+  why-choose-us, shop marketplace with search/filter/sort, product details, wishlist
+  and cart (persisted in `localStorage`).
+- **Customer dashboard** — overview with live stats, cart, wishlist, checkout, order
+  history, cancel pending orders and profile management (including profile image
+  upload through the backend imgbb integration).
+- **Checkout** — delivery details, coupon validation (`/api/coupons/validate`),
+  delivery fee rules, order summary, **SSLCommerz** hosted payment or **Cash on
+  Delivery**.
+- **Payment result page** — reads the saved order and shows the final outcome
+  (success / failed / cancelled / pending), order and payment status badges,
+  transaction id, gateway transaction id, card type, paid time, gateway message and
+  items. The cart is cleared only after a successful payment; failed/cancelled
+  payments keep the cart so the shopper can retry.
+- **Store manager dashboard** — overview stats, products, add/edit product, store
+  settings and orders with the status flow: Pending → Confirmed → Processing → Ready
+  for Delivery → Out for Delivery → Delivered (or Cancelled).
+- **Admin dashboard** — platform overview with revenue chart, users, managers, stores,
+  products, orders, coupons, transactions and admin profile.
+- **Auth** — email/password + Google OAuth via Better Auth, forgot/reset password
+  flow, role-based dashboard routing (customer / manager / admin).
+- **UI** — emerald + slate theme, rounded cards, `next/image`, `react-toastify`
+  toasts, loading skeletons, 404/error pages and responsive layouts.
+
+## Tech stack
+
+- Next.js 16 (App Router, Turbopack), React 19, Tailwind CSS 4
+- Better Auth with the MongoDB adapter
+- `react-toastify` for notifications
+- Express + MongoDB backend (`green-basket-server`)
+
+## Getting started
+
+1. Start the backend first (see `green-basket-server/README.md`):
+
+   ```bash
+   cd green-basket-server
+   npm install
+   cp .env.example .env   # fill in the values
+   node index.js          # http://localhost:5000
+   ```
+
+2. Start the frontend:
+
+   ```bash
+   cd green-basket
+   npm install
+   cp .env.example .env   # fill in the values
+   npm run dev            # http://localhost:3000
+   ```
+
+3. Open [http://localhost:3000](http://localhost:3000).
+
+## Environment variables
+
+Copy `.env.example` to `.env` in this repo. Never commit the real `.env`.
+
+| Variable | Description |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | Origin of the Express API, e.g. `http://localhost:5000`. |
+| `BETTER_AUTH_URL` | Public origin of this app, e.g. `http://localhost:3000`. |
+| `BETTER_AUTH_SECRET` | Long random secret used by Better Auth. |
+| `MONGODB_URL` | MongoDB connection string for `greenbasket-database` (Better Auth users, sessions and accounts). |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google OAuth credentials. |
+
+### SSLCommerz configuration
+
+SSLCommerz is processed by the backend, so its credentials belong in
+**`green-basket-server/.env`**:
+
+```env
+SSLCOMMERZ_STORE_ID=your_store_id
+SSLCOMMERZ_STORE_PASS=your_store_password
+SSLCOMMERZ_STORE_IS_LIVE=false
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- `SSLCOMMERZ_STORE_IS_LIVE=false` → sandbox (`https://sandbox.sslcommerz.com`)
+- `SSLCOMMERZ_STORE_IS_LIVE=true` → live (`https://securepay.sslcommerz.com`)
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+The frontend never receives the store password. The checkout page calls
+`GET /api/payments/config` to show a **Test Mode (Sandbox)** or **Live** badge and
+disables SSLCommerz if the backend is not configured. See the backend README for the
+full payment flow, security checks and IPN setup.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Payment flow at a glance
 
-## Learn More
+1. Shopper fills delivery details on `/dashboard/customer/checkout` and picks
+   **SSLCommerz** (or **Cash on Delivery**).
+2. The page calls `POST /api/payments/initiate`. For SSLCommerz the backend opens a
+   hosted session, saves the order as `Pending` / `Unpaid` / `paymentOutcome: pending`
+   and returns the hosted `redirectUrl`; the browser is sent to SSLCommerz.
+3. After payment, SSLCommerz POSTs the browser to `/api/payments/success`, `/fail` or
+   `/cancel` on the backend. The backend validates successful payments with the
+   SSLCommerz validator API (transaction id, amount, currency), updates the order and
+   transaction, counts the coupon once on first success, and redirects to
+   `/dashboard/customer/checkout/result`.
+4. The result page loads the saved order and shows **Payment Successful!**,
+   **Payment Failed**, **Payment Cancelled** or **Payment Pending** (with a
+   **Refresh Status** button). The cart is cleared only on success.
 
-To learn more about Next.js, take a look at the following resources:
+### Sandbox test payment
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+With `SSLCOMMERZ_STORE_IS_LIVE=false`, use the SSLCommerz sandbox test card:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Card number: `4111 1111 1111 1111`
+- Expiry: any future date (for example `12/30`), CVC: `111`
+- OTP page: enter `123456`, then choose **Success** or **Failed**
 
-## Deploy on Vercel
+## Scripts
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the Next.js dev server on port 3000. |
+| `npm run build` | Create a production build. |
+| `npm run start` | Serve the production build. |
+| `npm run lint` | Run ESLint. |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Project structure
+
+```
+src/
+├── app/
+│   ├── page.jsx                 # Home page
+│   ├── shop/                    # Marketplace + product details
+│   ├── sign-in, sign-up, forgot-password, reset-password
+│   ├── api/auth/[...all]/       # Better Auth route handler
+│   └── dashboard/
+│       ├── customer/            # Overview, cart, wishlist, checkout + result, orders, profile
+│       ├── manager/             # Overview, my store, add/edit product, orders, profile
+│       └── admin/               # Overview, users, managers, stores, products, orders, coupons, transactions, profile
+├── components/
+│   ├── common/                  # Header, footer, shared UI
+│   ├── home/                    # Home page sections
+│   ├── shop/                    # Product cards and filters
+│   └── dashboard/               # Dashboard shell, badges, tables, states, icons
+├── context/                     # Cart and wishlist providers
+└── lib/                         # Auth client/server, formatting, validation, toast config
+```
