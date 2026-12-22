@@ -66,7 +66,7 @@ const features = [
   },
   {
     title: "Secure Payment System",
-    description: "Pay safely with SSLCommerz, Stripe, or Cash on Delivery.",
+    description: "Pay safely with SSLCommerz or Cash on Delivery.",
     cardClass: "border-purple-100 bg-purple-50",
     iconClass: "bg-purple-600",
     icon: (
@@ -97,7 +97,7 @@ const steps = [
     number: "02",
     title: "Apply Coupon & Pay",
     description:
-      "Enter your delivery address and pay securely via SSLCommerz, Stripe, or COD.",
+      "Enter your delivery address and pay securely via SSLCommerz or Cash on Delivery.",
   },
   {
     number: "03",

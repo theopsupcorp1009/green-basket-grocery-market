@@ -11,6 +11,7 @@ import OrderStatusBadge from "@/components/dashboard/OrderStatusBadge";
 import PaymentStatusBadge from "@/components/dashboard/PaymentStatusBadge";
 import {
   formatCurrency,
+  formatDateTime,
   formatOrderDate,
   formatOrderNumber,
 } from "@/lib/format";
@@ -187,7 +188,7 @@ const getResultView = (order) => {
     tone: "amber",
     icon: "clock",
     title: "Payment Pending",
-    message: `We haven't received a final result from the payment gateway for order ${orderLabel} yet. Complete the payment step, or check My Orders for the latest status.`,
+    message: `We haven't received a final confirmation from SSLCommerz for order ${orderLabel} yet. If you completed the payment, it can take a moment — refresh the status or check My Orders.`,
   };
 };
 
@@ -384,7 +385,7 @@ const CheckoutResultContent = () => {
           Checkout Result
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          The final outcome of your order and payment gateway callback.
+          The final outcome of your order and payment.
         </p>
       </header>
 
@@ -499,6 +500,16 @@ const CheckoutResultContent = () => {
                       {order.transactionId || "—"}
                     </dd>
                   </div>
+                  {order.paymentGateway?.bankTranId && (
+                    <div className="flex items-start justify-between gap-4">
+                      <dt className="shrink-0 text-slate-500">
+                        Gateway Transaction
+                      </dt>
+                      <dd className="break-all text-right font-mono text-xs font-semibold text-slate-800">
+                        {order.paymentGateway.bankTranId}
+                      </dd>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between gap-4">
                     <dt className="text-slate-500">Payment Method</dt>
                     <dd className="text-right font-semibold text-slate-800">
@@ -511,6 +522,32 @@ const CheckoutResultContent = () => {
                       <PaymentStatusBadge status={order.paymentStatus} />
                     </dd>
                   </div>
+                  {order.paymentGateway?.cardType && (
+                    <div className="flex items-start justify-between gap-4">
+                      <dt className="shrink-0 text-slate-500">Paid With</dt>
+                      <dd className="break-all text-right text-xs font-semibold text-slate-800">
+                        {order.paymentGateway.cardType}
+                      </dd>
+                    </div>
+                  )}
+                  {isSuccess && !isCashOnDelivery && order.paidAt && (
+                    <div className="flex items-center justify-between gap-4">
+                      <dt className="text-slate-500">Paid On</dt>
+                      <dd className="text-right font-semibold text-slate-800">
+                        {formatDateTime(order.paidAt)}
+                      </dd>
+                    </div>
+                  )}
+                  {!isSuccess && order.paymentGateway?.gatewayMessage && (
+                    <div className="flex items-start justify-between gap-4">
+                      <dt className="shrink-0 text-slate-500">
+                        Gateway Message
+                      </dt>
+                      <dd className="break-words text-right text-xs font-semibold text-slate-800">
+                        {order.paymentGateway.gatewayMessage}
+                      </dd>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between gap-4">
                     <dt className="text-slate-500">Order Date</dt>
                     <dd className="text-right font-semibold text-slate-800">
@@ -590,10 +627,22 @@ const CheckoutResultContent = () => {
                 })}
               </div>
 
+              {view.outcome === "pending" && canQuery && (
+                <div className="mt-4 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setReloadKey((key) => key + 1)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800 transition-colors hover:border-amber-300 hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
+                  >
+                    Refresh Status
+                  </button>
+                </div>
+              )}
+
               {view.outcome === "fail" && (
                 <p className="mt-4 text-xs text-slate-500">
                   Your cart is saved — you can review it and try a different
-                  payment method or callback route.
+                  payment method.
                 </p>
               )}
             </div>

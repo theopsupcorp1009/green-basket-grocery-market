@@ -27,7 +27,7 @@ const slides = [
   {
     badge: "Express Delivery",
     title: "Groceries in Under 60 Minutes",
-    description: "Checkout with SSLCommerz, Stripe, or Cash on Delivery.",
+    description: "Checkout with SSLCommerz or Cash on Delivery.",
     buttonText: "Order Groceries",
     href: "/shop",
     image:

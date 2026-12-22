@@ -95,16 +95,9 @@ const PAYMENT_METHODS = [
   {
     value: "SSLCommerz",
     title: "SSLCommerz",
-    description: "Simulated /success, /fail, /cancel callback",
+    description: "Cards, mobile banking & internet banking",
     icon: ShieldIcon,
     iconClass: "bg-emerald-50 text-emerald-600",
-  },
-  {
-    value: "Stripe",
-    title: "Stripe",
-    description: "Card payment gateway",
-    icon: CardIcon,
-    iconClass: "bg-indigo-50 text-indigo-600",
   },
   {
     value: "Cash on Delivery",
@@ -112,24 +105,6 @@ const PAYMENT_METHODS = [
     description: "Pay upon delivery",
     icon: CashIcon,
     iconClass: "bg-amber-50 text-amber-600",
-  },
-];
-
-const CALLBACK_ROUTES = [
-  {
-    value: "/success",
-    label: "/success (Paid & Order Confirmed)",
-    hint: "Simulates a completed payment: the order is marked Paid and Confirmed, then your cart is cleared.",
-  },
-  {
-    value: "/fail",
-    label: "/fail (Payment Failed, Order Cancelled)",
-    hint: "Simulates a declined payment: the order is cancelled, marked Failed, and your cart is kept so you can retry.",
-  },
-  {
-    value: "/cancel",
-    label: "/cancel (Payment Cancelled, Order Cancelled)",
-    hint: "Simulates an abandoned payment: the order is cancelled as unpaid, and your cart is kept so you can retry.",
   },
 ];
 
@@ -156,7 +131,12 @@ const CheckoutPage = () => {
   const [profileLoading, setProfileLoading] = useState(true);
 
   const [paymentMethod, setPaymentMethod] = useState("SSLCommerz");
-  const [callbackRoute, setCallbackRoute] = useState("/success");
+  // Gateway availability and mode (sandbox / live) come from the backend
+  const [gatewayInfo, setGatewayInfo] = useState({
+    loading: true,
+    enabled: true,
+    live: false,
+  });
 
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState(null);
@@ -221,6 +201,49 @@ const CheckoutPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, sessionPending]);
 
+  // Ask the backend whether SSLCommerz is configured (and whether it runs in
+  // sandbox or live mode) so the payment options always match the server.
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const loadGatewayConfig = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/payments/config`, {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Failed to load payment config");
+        }
+
+        const data = await response.json();
+        const sslcommerz = data?.sslcommerz || {};
+        const enabled = Boolean(sslcommerz.enabled);
+
+        setGatewayInfo({
+          loading: false,
+          enabled,
+          live: Boolean(sslcommerz.live),
+        });
+
+        // Never leave an unavailable gateway selected
+        if (!enabled) {
+          setPaymentMethod("Cash on Delivery");
+        }
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+
+        // Config is a convenience: if it can't load, keep SSLCommerz
+        // selectable and let the initiate call report any real problem.
+        setGatewayInfo({ loading: false, enabled: true, live: false });
+      }
+    };
+
+    loadGatewayConfig();
+
+    return () => controller.abort();
+  }, []);
+
   /* ---------- Derived totals (recomputed live from the cart) ---------- */
 
   const subtotal = roundMoney(cartSubtotal);
@@ -243,9 +266,7 @@ const CheckoutPage = () => {
 
   const total = roundMoney(Math.max(subtotal + deliveryFee - discountAmount, 0));
   const isCashOnDelivery = paymentMethod === "Cash on Delivery";
-  const activeCallbackRoute =
-    CALLBACK_ROUTES.find((route) => route.value === callbackRoute) ||
-    CALLBACK_ROUTES[0];
+  const gatewayModeLabel = gatewayInfo.live ? "Live" : "Test Mode (Sandbox)";
 
   /* ---------- Handlers ---------- */
 
@@ -388,7 +409,6 @@ const CheckoutPage = () => {
           contactNumber: form.phone.trim(),
           deliveryAddress: form.address.trim(),
           paymentMethod,
-          callbackRoute: isCashOnDelivery ? "/success" : callbackRoute,
           couponCode: couponEligible ? appliedCoupon.code : undefined,
           items: cartItems.map((item) => ({
             productId: item._id,
@@ -429,8 +449,7 @@ const CheckoutPage = () => {
           Checkout
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Provide delivery information and choose payment gateway callback
-          outcome.
+          Provide your delivery details and choose how you&apos;d like to pay.
         </p>
       </header>
 
@@ -599,6 +618,8 @@ const CheckoutPage = () => {
               {PAYMENT_METHODS.map((method) => {
                 const Icon = method.icon;
                 const selected = paymentMethod === method.value;
+                const unavailable =
+                  method.value === "SSLCommerz" && !gatewayInfo.enabled;
 
                 return (
                   <button
@@ -606,11 +627,13 @@ const CheckoutPage = () => {
                     type="button"
                     role="radio"
                     aria-checked={selected}
+                    disabled={unavailable}
                     onClick={() => {
+                      if (unavailable) return;
                       setPaymentMethod(method.value);
                       setSubmitError("");
                     }}
-                    className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 ${
+                    className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:opacity-60 ${
                       selected
                         ? "border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/15"
                         : "border-slate-200 bg-white hover:border-emerald-300 hover:bg-emerald-50/30"
@@ -626,7 +649,9 @@ const CheckoutPage = () => {
                         {method.title}
                       </span>
                       <span className="mt-0.5 block text-xs text-slate-500">
-                        {method.description}
+                        {unavailable
+                          ? "Online payment is temporarily unavailable."
+                          : method.description}
                       </span>
                     </span>
                     <span
@@ -645,41 +670,58 @@ const CheckoutPage = () => {
             </div>
 
             {!isCashOnDelivery ? (
-              <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                <label
-                  htmlFor="callback-route"
-                  className="block text-sm font-bold text-slate-900"
-                >
-                  Callback Simulation Route
-                </label>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Choose where the simulated gateway sends you after placing
-                  the order.
+              <div className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <LockIcon className="h-4 w-4 shrink-0 text-emerald-600" />
+                    Secure SSLCommerz Checkout
+                  </p>
+                  <span
+                    className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${
+                      gatewayInfo.live
+                        ? "bg-emerald-600 text-white"
+                        : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {gatewayInfo.loading ? "Checking..." : gatewayModeLabel}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                  When you place this order you&apos;ll be taken to
+                  SSLCommerz&apos;s hosted payment page to pay by card, mobile
+                  banking or internet banking. SSLCommerz then sends you back
+                  here and we verify the transaction with the gateway before
+                  confirming your order.
                 </p>
-                <select
-                  id="callback-route"
-                  name="callbackRoute"
-                  value={callbackRoute}
-                  onChange={(event) => setCallbackRoute(event.target.value)}
-                  className="mt-3 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                >
-                  {CALLBACK_ROUTES.map((route) => (
-                    <option key={route.value} value={route.value}>
-                      {route.label}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-                  {activeCallbackRoute.hint}
-                </p>
+                <ul className="mt-3 space-y-1.5 text-xs text-slate-600">
+                  <li className="flex items-start gap-2">
+                    <CheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                    Your order is confirmed only after the payment is verified.
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                    If payment fails or is cancelled, your cart is kept so you
+                    can try again.
+                  </li>
+                </ul>
+                {!gatewayInfo.loading && !gatewayInfo.live && (
+                  <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+                    Sandbox mode is on, so no real money moves. Use a test card
+                    such as{" "}
+                    <span className="font-mono font-semibold">
+                      4111 1111 1111 1111
+                    </span>{" "}
+                    with a future expiry date and CVC{" "}
+                    <span className="font-mono font-semibold">111</span>.
+                  </p>
+                )}
               </div>
             ) : (
               <p className="mt-5 flex items-start gap-2 rounded-xl border border-emerald-100 bg-emerald-50/80 px-3.5 py-3 text-xs leading-relaxed text-emerald-800">
                 <CashIcon className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
-                  Cash on Delivery needs no gateway callback. Your order is
-                  placed as{" "}
-                  <strong className="font-bold">Pending</strong> and you pay
+                  Cash on Delivery needs no online payment. Your order is placed
+                  as <strong className="font-bold">Pending</strong> and you pay
                   when it arrives.
                 </span>
               </p>
@@ -894,11 +936,16 @@ const CheckoutPage = () => {
                   <SpinnerIcon />
                   {isCashOnDelivery
                     ? "Placing Order..."
-                    : "Redirecting to Payment..."}
+                    : "Redirecting to SSLCommerz..."}
+                </>
+              ) : isCashOnDelivery ? (
+                <>
+                  Place Order
+                  <ArrowRightIcon />
                 </>
               ) : (
                 <>
-                  Place Order
+                  Pay {formatCurrency(total)} with SSLCommerz
                   <ArrowRightIcon />
                 </>
               )}

@@ -48,7 +48,7 @@ const steps = [
     number: "03",
     title: "Checkout Securely",
     description:
-      "Add delivery details, apply coupons, and pay via SSLCommerz, Stripe, or COD.",
+      "Add delivery details, apply coupons, and pay via SSLCommerz or Cash on Delivery.",
     icon: (
       <svg
         className="h-6 w-6"

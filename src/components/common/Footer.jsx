@@ -14,7 +14,7 @@ const quickLinks = [
 ];
 
 const supportItems = [
-  "SSLCommerz & Stripe Gateway",
+  "SSLCommerz Secure Gateway",
   "Cash on Delivery",
   "Order Tracking & Refunds",
 ];
@@ -204,7 +204,7 @@ const Footer = () => {
             <p>
               © 2026 GreenBasket Smart Grocery Marketplace. All rights reserved.
             </p>
-            <p>Role-Based Access • SSLCommerz/Stripe • Gemini AI</p>
+            <p>Role-Based Access • SSLCommerz • Gemini AI</p>
           </div>
         </div>
       </div>
