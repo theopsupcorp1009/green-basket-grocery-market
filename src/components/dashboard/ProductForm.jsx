@@ -7,6 +7,7 @@ import { notFound, useRouter } from "next/navigation";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import { ErrorState, PageHeader } from "@/components/dashboard/States";
 import {
   ChevronDownIcon,
@@ -147,12 +148,10 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
       setMissingProduct(false);
 
       try {
-        const response = await fetch(
-          `${
-            isAdmin
-              ? `${API_URL}/api/admin/products?adminId=${encodeURIComponent(userId)}`
-              : `${API_URL}/api/manager/products?managerId=${encodeURIComponent(userId)}`
-          }`,
+        const response = await apiFetch(
+          isAdmin
+            ? `${API_URL}/api/admin/products`
+            : `${API_URL}/api/manager/products`,
           { signal: controller.signal }
         );
         const data = await response.json().catch(() => ({}));
@@ -376,12 +375,10 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
       image: form.image.trim(),
       description: form.description.trim(),
     };
-    const payload = isAdmin
-      ? { adminId: userId, storeId, ...fields }
-      : { managerId: userId, ...fields };
+    const payload = isAdmin ? { storeId, ...fields } : fields;
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         isAdmin
           ? isEdit
             ? `${API_URL}/api/admin/products/${encodeURIComponent(productId)}`

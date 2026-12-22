@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import { useCart } from "@/context/CartContext";
 import { formatCount, formatCurrency, roundMoney } from "@/lib/format";
 import { isValidPhone } from "@/lib/validation";
@@ -161,10 +162,8 @@ const CheckoutPage = () => {
       setProfileLoading(true);
 
       try {
-        const response = await fetch(
-          `${API_URL}/api/customers/profile?userId=${encodeURIComponent(
-            userId
-          )}`,
+        const response = await apiFetch(
+          `${API_URL}/api/customers/profile`,
           { signal: controller.signal }
         );
 
@@ -208,7 +207,7 @@ const CheckoutPage = () => {
 
     const loadGatewayConfig = async () => {
       try {
-        const response = await fetch(`${API_URL}/api/payments/config`, {
+        const response = await apiFetch(`${API_URL}/api/payments/config`, {
           signal: controller.signal,
         });
 
@@ -327,7 +326,7 @@ const CheckoutPage = () => {
     setCouponError("");
 
     try {
-      const response = await fetch(`${API_URL}/api/coupons/validate`, {
+      const response = await apiFetch(`${API_URL}/api/coupons/validate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code, subtotal }),
@@ -400,11 +399,10 @@ const CheckoutPage = () => {
     setSubmitting(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/payments/initiate`, {
+      const response = await apiFetch(`${API_URL}/api/payments/initiate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          userId,
           customerName: form.name.trim(),
           contactNumber: form.phone.trim(),
           deliveryAddress: form.address.trim(),

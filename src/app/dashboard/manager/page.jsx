@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import StatCard from "@/components/dashboard/StatCard";
 import WeeklySalesChart from "@/components/dashboard/WeeklySalesChart";
 import {
@@ -131,10 +132,8 @@ const ManagerOverviewPage = () => {
       setError("");
 
       try {
-        const response = await fetch(
-          `${API_URL}/api/manager/overview?managerId=${encodeURIComponent(
-            userId
-          )}`,
+        const response = await apiFetch(
+          `${API_URL}/api/manager/overview`,
           { signal: controller.signal }
         );
         const data = await response.json().catch(() => ({}));

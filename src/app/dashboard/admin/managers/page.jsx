@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import AccountStatusBadge from "@/components/dashboard/AccountStatusBadge";
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import {
@@ -68,10 +69,8 @@ const AdminManagersPage = () => {
       setError("");
 
       try {
-        const response = await fetch(
-          `${API_URL}/api/admin/managers?adminId=${encodeURIComponent(
-            userId
-          )}`,
+        const response = await apiFetch(
+          `${API_URL}/api/admin/managers`,
           { signal: controller.signal }
         );
         const data = await response.json().catch(() => ({}));
@@ -124,12 +123,12 @@ const AdminManagersPage = () => {
     setPendingStoreId(nextStoreId);
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_URL}/api/admin/managers/${manager.id}/store`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ adminId: userId, storeId: nextStoreId }),
+          body: JSON.stringify({ storeId: nextStoreId }),
         }
       );
       const data = await response.json().catch(() => ({}));
@@ -177,12 +176,12 @@ const AdminManagersPage = () => {
     setStatusError("");
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_URL}/api/admin/users/${manager.id}/status`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ adminId: userId, active: nextActive }),
+          body: JSON.stringify({ active: nextActive }),
         }
       );
       const data = await response.json().catch(() => ({}));

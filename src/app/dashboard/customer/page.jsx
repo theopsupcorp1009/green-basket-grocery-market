@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import StatCard from "@/components/dashboard/StatCard";
@@ -269,10 +270,8 @@ const CustomerOverviewPage = () => {
       setError("");
 
       try {
-        const response = await fetch(
-          `${API_URL}/api/customers/overview?userId=${encodeURIComponent(
-            userId
-          )}`,
+        const response = await apiFetch(
+          `${API_URL}/api/customers/overview`,
           { signal: controller.signal }
         );
 

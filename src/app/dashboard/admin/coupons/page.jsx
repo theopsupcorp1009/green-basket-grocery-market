@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import {
   EmptyState,
@@ -140,8 +141,8 @@ const AdminCouponsPage = () => {
       setError("");
 
       try {
-        const response = await fetch(
-          `${API_URL}/api/admin/coupons?adminId=${encodeURIComponent(userId)}`,
+        const response = await apiFetch(
+          `${API_URL}/api/admin/coupons`,
           { signal: controller.signal }
         );
         const data = await response.json().catch(() => ({}));
@@ -226,11 +227,10 @@ const AdminCouponsPage = () => {
     setCreating(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/admin/coupons`, {
+      const response = await apiFetch(`${API_URL}/api/admin/coupons`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          adminId: userId,
           code: form.code.trim().toUpperCase(),
           type: form.type,
           value: form.value.trim(),
@@ -280,12 +280,12 @@ const AdminCouponsPage = () => {
     setTogglingId(coupon._id);
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_URL}/api/admin/coupons/${coupon._id}`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ adminId: userId, active: !coupon.active }),
+          body: JSON.stringify({ active: !coupon.active }),
         }
       );
       const data = await response.json().catch(() => ({}));
@@ -337,12 +337,11 @@ const AdminCouponsPage = () => {
     setDeleteError("");
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_URL}/api/admin/coupons/${couponToDelete._id}`,
         {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ adminId: userId }),
         }
       );
       const data = await response.json().catch(() => ({}));

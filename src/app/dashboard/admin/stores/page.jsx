@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import {
   EmptyState,
@@ -92,8 +93,8 @@ const AdminStoresPage = () => {
       setError("");
 
       try {
-        const response = await fetch(
-          `${API_URL}/api/admin/stores?adminId=${encodeURIComponent(userId)}`,
+        const response = await apiFetch(
+          `${API_URL}/api/admin/stores`,
           { signal: controller.signal }
         );
         const data = await response.json().catch(() => ({}));
@@ -206,7 +207,7 @@ const AdminStoresPage = () => {
     setSaving(true);
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         isEditing
           ? `${API_URL}/api/admin/stores/${encodeURIComponent(editingStoreId)}`
           : `${API_URL}/api/admin/stores`,
@@ -214,7 +215,6 @@ const AdminStoresPage = () => {
           method: isEditing ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            adminId: userId,
             storeName: form.storeName.trim(),
             description: form.description.trim(),
           }),
@@ -270,12 +270,12 @@ const AdminStoresPage = () => {
     setTogglingStoreId(store.storeId);
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_URL}/api/admin/stores/${encodeURIComponent(store.storeId)}`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ adminId: userId, active: !store.active }),
+          body: JSON.stringify({ active: !store.active }),
         }
       );
       const data = await response.json().catch(() => ({}));
@@ -329,12 +329,11 @@ const AdminStoresPage = () => {
     setDeleteError("");
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_URL}/api/admin/stores/${encodeURIComponent(storeToDelete.storeId)}`,
         {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ adminId: userId }),
         }
       );
       const data = await response.json().catch(() => ({}));

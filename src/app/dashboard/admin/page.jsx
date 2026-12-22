@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import StatCard from "@/components/dashboard/StatCard";
 import MonthlyRevenueChart from "@/components/dashboard/MonthlyRevenueChart";
 import OrderStatusBadge from "@/components/dashboard/OrderStatusBadge";
@@ -148,10 +149,8 @@ const AdminOverviewPage = () => {
       setError("");
 
       try {
-        const response = await fetch(
-          `${API_URL}/api/admin/overview?adminId=${encodeURIComponent(
-            userId
-          )}`,
+        const response = await apiFetch(
+          `${API_URL}/api/admin/overview`,
           { signal: controller.signal }
         );
         const data = await response.json().catch(() => ({}));

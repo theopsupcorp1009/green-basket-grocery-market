@@ -6,6 +6,7 @@ import { notFound, useSearchParams } from "next/navigation";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import { useCart } from "@/context/CartContext";
 import OrderStatusBadge from "@/components/dashboard/OrderStatusBadge";
 import PaymentStatusBadge from "@/components/dashboard/PaymentStatusBadge";
@@ -298,10 +299,10 @@ const CheckoutResultContent = () => {
       setLoadErrorType("");
 
       try {
-        const response = await fetch(
+        const response = await apiFetch(
           `${API_URL}/api/customers/orders/${encodeURIComponent(
             orderId
-          )}?userId=${encodeURIComponent(userId)}`,
+          )}`,
           { signal: controller.signal }
         );
         const data = await response.json().catch(() => ({}));
@@ -354,11 +355,10 @@ const CheckoutResultContent = () => {
       if (!silent) setCheckingStatus(true);
 
       try {
-        const response = await fetch(`${API_URL}/api/payments/reconcile`, {
+        const response = await apiFetch(`${API_URL}/api/payments/reconcile`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            userId,
             orderId,
             txn: activeTransactionId,
           }),

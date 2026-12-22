@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import { authClient } from "@/lib/auth-client";
+import { clearJwtToken } from "@/lib/api";
 import { globalToastOptions } from "@/lib/toast";
 import { isImgBBImage } from "@/lib/upload";
 import { useCart } from "@/context/CartContext";
@@ -66,8 +67,10 @@ const Navbar = () => {
       await authClient.signOut({
         fetchOptions: {
           onSuccess: () => {
+            clearJwtToken();
             toast.success("Signed out successfully.", globalToastOptions);
             router.push("/sign-in");
+            router.refresh();
           },
           onError: () => {
             toast.error(

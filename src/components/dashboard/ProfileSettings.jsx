@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import {
   IMAGE_ACCEPT,
   MAX_IMAGE_MB,
@@ -160,12 +161,9 @@ const ProfileSettings = ({ roleLabel = "Customer", showStore = false }) => {
       setSaveError("");
 
       try {
-        const response = await fetch(
-          `${API_URL}/api/customers/profile?userId=${encodeURIComponent(
-            userId
-          )}`,
-          { signal: controller.signal }
-        );
+        const response = await apiFetch(`${API_URL}/api/customers/profile`, {
+          signal: controller.signal,
+        });
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
@@ -275,11 +273,10 @@ const ProfileSettings = ({ roleLabel = "Customer", showStore = false }) => {
     setSaving(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/customers/profile`, {
+      const response = await apiFetch(`${API_URL}/api/customers/profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          userId,
           name: form.name.trim(),
           phone: form.phone.trim(),
           address: form.address.trim(),
@@ -334,11 +331,10 @@ const ProfileSettings = ({ roleLabel = "Customer", showStore = false }) => {
   // Saves only the picture (and the last saved text fields) so unsaved edits
   // in the form above are not touched when a photo is uploaded or removed.
   const persistImage = async (image) => {
-    const response = await fetch(`${API_URL}/api/customers/profile`, {
+    const response = await apiFetch(`${API_URL}/api/customers/profile`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        userId,
         name: savedForm.name,
         phone: savedForm.phone,
         address: savedForm.address,

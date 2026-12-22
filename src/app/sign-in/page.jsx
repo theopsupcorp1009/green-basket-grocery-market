@@ -4,6 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
+import { clearJwtToken } from "@/lib/api";
+import {
+  resolvePostLoginDestination,
+  sanitizeRedirectPath,
+} from "@/lib/redirect";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
@@ -28,17 +33,13 @@ const GoogleIcon = () => (
   </svg>
 );
 
-const getRedirectPath = () => {
+// The proxy redirects guests here with ?redirect=<path+query>. Only internal
+// paths are kept; anything else falls back to the user's role dashboard.
+const getRedirectParam = () => {
   if (typeof window === "undefined") return null;
 
   const redirect = new URLSearchParams(window.location.search).get("redirect");
-
-  // Only allow internal paths (e.g. /shop/123)
-  if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
-    return redirect;
-  }
-
-  return null;
+  return sanitizeRedirectPath(redirect);
 };
 
 const SignInPage = () => {
@@ -101,14 +102,15 @@ const SignInPage = () => {
         return;
       }
 
-      const redirectPath = getRedirectPath();
-      const role = data?.user?.role;
+      // Go back to the page the user was redirected from when it is allowed
+      // for their role; otherwise land on their own role's dashboard.
+      const destination = resolvePostLoginDestination(
+        getRedirectParam(),
+        data?.user?.role
+      );
 
-      let destination = redirectPath || "/dashboard/customer";
-      if (!redirectPath) {
-        if (role === "admin") destination = "/dashboard/admin";
-        if (role === "manager") destination = "/dashboard/manager";
-      }
+      // Never reuse a token from a previous session
+      clearJwtToken();
 
       toast.success("Signed in successfully!");
       setTimeout(() => {
@@ -124,11 +126,12 @@ const SignInPage = () => {
 
   const handleSignUpWithGoogle = async () => {
     setGoogleLoading(true);
+    clearJwtToken();
 
     try {
       const { error } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: getRedirectPath() || "/dashboard/customer",
+        callbackURL: getRedirectParam() || "/dashboard/customer",
       });
 
       if (error) {

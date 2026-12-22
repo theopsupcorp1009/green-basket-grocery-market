@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import { useQueryFilter } from "@/lib/useQueryFilter";
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import PaymentStatusBadge from "@/components/dashboard/PaymentStatusBadge";
@@ -98,10 +99,8 @@ const ManageOrdersContent = () => {
       setError("");
 
       try {
-        const response = await fetch(
-          `${API_URL}/api/manager/orders?managerId=${encodeURIComponent(
-            userId
-          )}`,
+        const response = await apiFetch(
+          `${API_URL}/api/manager/orders`,
           { signal: controller.signal }
         );
         const data = await response.json().catch(() => ({}));
@@ -160,12 +159,12 @@ const ManageOrdersContent = () => {
     setPendingStatus(nextStatus);
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_URL}/api/manager/orders/${order._id}/status`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ managerId: userId, status: nextStatus }),
+          body: JSON.stringify({ status: nextStatus }),
         }
       );
       const data = await response.json().catch(() => ({}));

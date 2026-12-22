@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import {
   EmptyState,
@@ -75,10 +76,8 @@ const AdminProductsPage = () => {
       setError("");
 
       try {
-        const response = await fetch(
-          `${API_URL}/api/admin/products?adminId=${encodeURIComponent(
-            userId
-          )}`,
+        const response = await apiFetch(
+          `${API_URL}/api/admin/products`,
           { signal: controller.signal }
         );
         const data = await response.json().catch(() => ({}));
@@ -176,14 +175,13 @@ const AdminProductsPage = () => {
     setDeleteError("");
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_URL}/api/admin/products/${encodeURIComponent(
           productToDelete._id
         )}`,
         {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ adminId: userId }),
         }
       );
       const data = await response.json().catch(() => ({}));

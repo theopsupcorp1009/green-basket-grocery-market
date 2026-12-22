@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import { useQueryFilter } from "@/lib/useQueryFilter";
 import AccountStatusBadge from "@/components/dashboard/AccountStatusBadge";
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
@@ -83,8 +84,8 @@ const AdminUsersContent = () => {
       setError("");
 
       try {
-        const response = await fetch(
-          `${API_URL}/api/admin/users?adminId=${encodeURIComponent(userId)}`,
+        const response = await apiFetch(
+          `${API_URL}/api/admin/users`,
           { signal: controller.signal }
         );
         const data = await response.json().catch(() => ({}));
@@ -154,12 +155,12 @@ const AdminUsersContent = () => {
     setStatusError("");
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_URL}/api/admin/users/${user.id}/status`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ adminId: userId, active: nextActive }),
+          body: JSON.stringify({ active: nextActive }),
         }
       );
       const data = await response.json().catch(() => ({}));

@@ -30,6 +30,13 @@ Backend repository: [green-basket-server](https://github.com/theopsupcorp1009/gr
   products, orders, coupons, transactions and admin profile.
 - **Auth** — email/password + Google OAuth via Better Auth, forgot/reset password
   flow, role-based dashboard routing (customer / manager / admin).
+- **JWT session verification & route protection** - every protected frontend to
+  backend call carries a short-lived signed JWT (`Authorization: Bearer ...`) minted
+  from the Better Auth session; the Express API verifies the token, the live session,
+  the user's active status and the real database role on every request. `src/proxy.js`
+  protects private routes: guests are redirected straight to `/sign-in?redirect=...`
+  and returned to the exact page (including query string) after login; signed-in users
+  are kept inside the dashboard that matches their role.
 - **UI** — emerald + slate theme, rounded cards, `next/image`, `react-toastify`
   toasts, loading skeletons, 404/error pages and responsive layouts.
 
@@ -73,6 +80,7 @@ Copy `.env.example` to `.env` in this repo. Never commit the real `.env`.
 | `BETTER_AUTH_SECRET` | Long random secret used by Better Auth. |
 | `MONGODB_URL` | MongoDB connection string for `greenbasket-database` (Better Auth users, sessions and accounts). |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google OAuth credentials. |
+| `JWT_SECRET` | Shared secret used by `/api/auth/token` to sign short-lived HS256 session JWTs. Must match `JWT_SECRET` in `green-basket-server/.env`. |
 
 ### SSLCommerz configuration
 
@@ -93,11 +101,58 @@ The frontend never receives the store password. The checkout page calls
 disables SSLCommerz if the backend is not configured. See the backend README for the
 full payment flow, security checks and IPN setup.
 
+## Session verification (JWT), roles and route protection
+
+GreenBasket uses **Better Auth for the browser session** (httpOnly cookie) and a
+**short-lived signed JWT for every frontend to Express API call**:
+
+1. `src/proxy.js` (Next.js 16 Proxy, formerly middleware) runs before `/dashboard/*`,
+   `/shop/:id`, `/sign-in` and `/sign-up`. It reads the real Better Auth session with
+   `auth.api.getSession()` and treats deactivated accounts as signed out.
+   - Guests visiting a private page are redirected **directly** to
+     `/sign-in?redirect=<encoded pathname + query string>`.
+   - After login the user is sent back to that exact page and query string when it is
+     allowed for their role; a dashboard page that belongs to another role (or a
+     missing/invalid `redirect`) falls back to the user's own role dashboard.
+   - Signed-in users visiting `/sign-in` or `/sign-up` are redirected to the
+     `redirect` page (if allowed for their role) or to their role dashboard.
+   - `/dashboard` goes to `/dashboard/admin`, `/dashboard/manager` or
+     `/dashboard/customer` depending on the role, and each role is kept inside its
+     own `/dashboard/<role>/*` area.
+2. `GET /api/auth/token` (`src/app/api/auth/token/route.js`) verifies the Better Auth
+   session server-side and signs a 15-minute HS256 JWT with `sub` (user id), `sid`
+   (Better Auth session id), `role`, `email`, `name`, issuer `green-basket` and
+   audience `green-basket-api`, using the shared `JWT_SECRET`. Inactive accounts get
+   `403`; guests get `401`.
+3. `src/lib/api.js` (`apiFetch`, `apiFetchOptionalAuth`, `getJwtToken`,
+   `clearJwtToken`, `redirectToSignIn`) fetches the token (cached in memory until
+   shortly before expiry), attaches `Authorization: Bearer <token>` and retries once
+   with a fresh token after a `401`. If the session is gone it clears the token and
+   replaces the page with `/sign-in?redirect=<current dashboard path + query>`.
+   `clearJwtToken()` runs on sign-in and sign-out so tokens are never reused across
+   sessions.
+4. `src/lib/redirect.js` holds the shared `normalizeRole`, `getRoleHome`,
+   `sanitizeRedirectPath`, `getDashboardRole` and `resolvePostLoginDestination`
+   helpers used by both `proxy.js` and the sign-in page.
+5. Every protected fetch/action in the customer, manager and admin dashboards uses
+   `apiFetch`; browser code no longer sends `userId`, `managerId` or `adminId`. The
+   Express API derives identity from the verified JWT (`Authorization: Bearer ...`),
+   checks the token signature/issuer/audience/expiry, the matching Better Auth
+   session row (exists, not expired, belongs to the same user), the active user
+   account and that the signed `role` claim still equals the role stored in MongoDB.
+   Missing/invalid/expired tokens return `401`; wrong roles return `403`.
+
+Auth-related files: `src/proxy.js`, `src/lib/redirect.js`, `src/lib/api.js`,
+`src/app/api/auth/token/route.js`, `src/app/sign-in/page.jsx`,
+`src/app/dashboard/layout.jsx` (client-side guard kept as defense in depth).
+
 ## Payment flow at a glance
 
 1. Shopper fills delivery details on `/dashboard/customer/checkout` and picks
    **SSLCommerz** (or **Cash on Delivery**).
-2. The page calls `POST /api/payments/initiate`. For SSLCommerz the backend opens a
+2. The page calls `POST /api/payments/initiate` with the verified customer JWT (the
+   backend takes the customer identity from the token, never from the request body).
+   For SSLCommerz the backend opens a
    hosted session, saves the order as `Pending` / `Unpaid` / `paymentOutcome: pending`
    and returns the hosted `redirectUrl`; the browser is sent to SSLCommerz.
 3. After payment, SSLCommerz POSTs the browser to `/api/payments/success`, `/fail` or
@@ -153,5 +208,5 @@ src/
 │   ├── shop/                    # Product cards and filters
 │   └── dashboard/               # Dashboard shell, badges, tables, states, icons
 ├── context/                     # Cart and wishlist providers
-└── lib/                         # Auth client/server, formatting, validation, toast config
+└── lib/                         # Auth client/server, JWT API client, redirect helpers, formatting, validation
 ```

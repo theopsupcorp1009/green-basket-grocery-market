@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import { useQueryFilter } from "@/lib/useQueryFilter";
 import OrderStatusBadge from "@/components/dashboard/OrderStatusBadge";
 import PaymentStatusBadge from "@/components/dashboard/PaymentStatusBadge";
@@ -161,10 +162,8 @@ const MyOrdersContent = () => {
       setError("");
 
       try {
-        const response = await fetch(
-          `${API_URL}/api/customers/orders?userId=${encodeURIComponent(
-            userId
-          )}`,
+        const response = await apiFetch(
+          `${API_URL}/api/customers/orders`,
           { signal: controller.signal }
         );
 
@@ -266,13 +265,9 @@ const MyOrdersContent = () => {
     setCancelError("");
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_URL}/api/customers/orders/${orderToCancel._id}/cancel`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId }),
-        }
+        { method: "PATCH" }
       );
       const data = await response.json().catch(() => ({}));
 

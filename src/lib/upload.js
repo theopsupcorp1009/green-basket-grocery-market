@@ -1,3 +1,5 @@
+import { apiFetchOptionalAuth } from "@/lib/api";
+
 // Shared helpers for uploading image files through our Express API.
 // The API forwards the file to imgbb using the server-side API key, so the
 // key never reaches the browser.
@@ -56,7 +58,9 @@ export const uploadImage = async (file, purpose = "general") => {
   let response;
 
   try {
-    response = await fetch(`${API_URL}/api/uploads/image`, {
+    // Sends the session JWT when signed in (profile settings, product forms);
+    // sign-up uploads its profile photo before a session exists.
+    response = await apiFetchOptionalAuth(`${API_URL}/api/uploads/image`, {
       method: "POST",
       body: formData,
     });

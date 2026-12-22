@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import OrderStatusBadge from "@/components/dashboard/OrderStatusBadge";
 import PaymentStatusBadge from "@/components/dashboard/PaymentStatusBadge";
 import {
@@ -81,8 +82,8 @@ const AdminOrdersContent = () => {
       setError("");
 
       try {
-        const response = await fetch(
-          `${API_URL}/api/admin/orders?adminId=${encodeURIComponent(userId)}`,
+        const response = await apiFetch(
+          `${API_URL}/api/admin/orders`,
           { signal: controller.signal }
         );
         const data = await response.json().catch(() => ({}));
