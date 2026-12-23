@@ -556,25 +556,15 @@ const Navbar = () => {
               {profileOpen && (
                 <div
                   id="mobile-profile-dropdown"
-                  className="absolute right-0 top-full z-50 mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg"
+                  className="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-1.5rem)]"
                 >
-                  <Link
-                    href={profileHref}
-                    onClick={closeOverlays}
-                    className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-                  >
-                    <NavIcon name="profile" className="h-4 w-4 text-slate-500" />
-                    Profile Settings
-                  </Link>
-
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
-                  >
-                    <NavIcon name="logout" className="h-4 w-4" />
-                    Logout
-                  </button>
+                  <ProfilePopover
+                    user={user}
+                    role={role}
+                    showLogout
+                    onClose={closeOverlays}
+                    onSignOut={handleSignOut}
+                  />
                 </div>
               )}
             </div>
