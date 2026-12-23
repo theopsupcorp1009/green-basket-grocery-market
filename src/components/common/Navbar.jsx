@@ -14,6 +14,7 @@ import Image from "next/image";
 const navLinks = [
   { label: "Home", href: "/" },
   { label: "Shop", href: "/shop" },
+  { label: "Ask Assistant", href: "/assistant" },
   { label: "Dashboard", href: "/dashboard" },
 ];
 
@@ -114,12 +115,12 @@ const Navbar = () => {
         </Link>
 
         {/* Desktop Links */}
-        <ul className="hidden h-full items-center gap-8 md:flex">
+        <ul className="hidden h-full items-center gap-5 md:flex lg:gap-8">
           {navLinks.map((link) => (
             <li key={link.href} className="flex h-full items-center">
               <Link
                 href={link.href}
-                className={`relative flex h-full items-center text-[15px] font-medium transition-colors focus:outline-none ${
+                className={`relative flex h-full items-center whitespace-nowrap text-sm font-medium transition-colors focus:outline-none lg:text-[15px] ${
                   isActive(link.href)
                     ? "text-emerald-600 after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-full after:rounded-full after:bg-emerald-600 after:content-['']"
                     : "text-slate-700 hover:text-emerald-600 focus:text-emerald-600 focus:after:absolute focus:after:bottom-0 focus:after:left-0 focus:after:h-0.5 focus:after:w-full focus:after:rounded-full focus:after:bg-emerald-600 focus:after:content-['']"

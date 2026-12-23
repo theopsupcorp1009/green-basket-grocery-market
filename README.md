@@ -37,6 +37,11 @@ Backend repository: [green-basket-server](https://github.com/theopsupcorp1009/gr
   protects private routes: guests are redirected straight to `/sign-in?redirect=...`
   and returned to the exact page (including query string) after login; signed-in users
   are kept inside the dashboard that matches their role.
+- **AI Grocery Assistant** — a Gemini-powered chat available from the navbar
+  (**Ask Assistant** → `/assistant`) and from a fixed **Ask GreenBasket** button
+  with a floating chat panel that appears on every page. The assistant uses the
+  live product catalog to answer questions about weekly grocery lists, meal
+  prep, unit conversions and in-stock alternatives.
 - **UI** — emerald + slate theme, rounded cards, `next/image`, `react-toastify`
   toasts, loading skeletons, 404/error pages and responsive layouts.
 
@@ -81,6 +86,8 @@ Copy `.env.example` to `.env` in this repo. Never commit the real `.env`.
 | `MONGODB_URL` | MongoDB connection string for `greenbasket-database` (Better Auth users, sessions and accounts). |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google OAuth credentials. |
 | `JWT_SECRET` | Shared secret used by `/api/auth/token` to sign short-lived HS256 session JWTs. Must match `JWT_SECRET` in `green-basket-server/.env`. |
+| `GEMINI_API_KEY` | Server-side key for the Gemini API, used by `POST /api/assistant` (the AI Grocery Assistant). Never expose it with a `NEXT_PUBLIC_` prefix. |
+| `GEMINI_AI_MODEL` | Optional model override for the assistant. Leave empty to use the default `gemini-helium`. |
 
 ### SSLCommerz configuration
 
@@ -146,6 +153,54 @@ Auth-related files: `src/proxy.js`, `src/lib/redirect.js`, `src/lib/api.js`,
 `src/app/api/auth/token/route.js`, `src/app/sign-in/page.jsx`,
 `src/app/dashboard/layout.jsx` (client-side guard kept as defense in depth).
 
+## AI Grocery Assistant (Gemini)
+
+The assistant is built on the Gemini **Interactions API** through
+`@google/genai` (`ai.interactions.create`). The API key stays on the server: the
+browser only talks to the Next.js route handler.
+
+- **UI entry points**
+  - **Ask Assistant** in the navbar (desktop and mobile menus) opens the full-page
+    chat at `/assistant`.
+  - **Ask GreenBasket** is a fixed pill button (bottom-right) rendered by
+    `src/components/assistant/AskGreenBasket.jsx` in the root layout, so it is
+    present on every page. It opens the emerald chat panel above the button
+    (close with the X button, `Esc`, or by clicking the launcher again). The
+    floating panel is hidden on `/assistant`, where the full-page chat is shown.
+  - Both surfaces share `src/components/assistant/AssistantChat.jsx`: greeting
+    bubble, quick prompts (`Weekly List`, `Meal Prep`, `Units`, `Alternatives`),
+    typing indicator, input `Ask about groceries, meals...`, send button, inline
+    error message with **Try again**, and **New chat** on the full page.
+- **API route** — `POST /api/assistant` (`src/app/api/assistant/route.js`)
+  1. Validates `{ messages: [{ role: "user" | "assistant", content }] }` (last
+     message must be from the user, at most 2,000 characters per message, and the
+     most recent 16 turns / 12,000 characters are forwarded).
+  2. Reads the live catalog from `GET ${NEXT_PUBLIC_API_URL}/products` (the same
+     public storefront endpoint, which already hides deactivated stores) and puts
+     it in the system instruction. If the catalog is unreachable, the assistant
+     still answers general questions but is told not to invent products or prices.
+  3. Rebuilds the recent turns as `user_input` / `model_output` steps and calls
+     `ai.interactions.create({ model, store: false, system_instruction, input, generation_config })`
+     with `model = GEMINI_AI_MODEL || "gemini-helium"`. `store: false` means no
+     conversation is stored by the Gemini service; the chat history lives only in
+     the browser tab.
+  4. Returns `{ reply }` (plain text). The route retries once after a transient
+     client/network error and enforces a 60-second timeout.
+- **Errors** — missing `GEMINI_API_KEY` returns `503` ("not configured yet"),
+  invalid input returns `400`, too many requests returns `429` (best-effort
+  in-memory limit of 20 messages per minute per client, and an exhausted Gemini
+  quota returns `429` with a "usage limit reached" message), upstream failures
+  return `502` and timeouts return `504`. The UI shows the returned message with
+  a **Try again** button; the key is never sent to the browser or logged.
+- **Configuration** — add `GEMINI_API_KEY=...` (and optionally
+  `GEMINI_AI_MODEL=...`) to `green-basket/.env`, then restart `npm run dev`.
+  No backend change is needed because the catalog endpoint is already public.
+
+Assistant-related files: `src/app/api/assistant/route.js`, `src/lib/assistant.js`,
+`src/components/assistant/AssistantChat.jsx`,
+`src/components/assistant/AskGreenBasket.jsx`,
+`src/components/assistant/AssistantPage.jsx`, `src/app/assistant/page.js`.
+
 ## Payment flow at a glance
 
 1. Shopper fills delivery details on `/dashboard/customer/checkout` and picks
@@ -195,14 +250,18 @@ With `SSLCOMMERZ_STORE_IS_LIVE=false`, use the SSLCommerz sandbox test card:
 src/
 ├── app/
 │   ├── page.jsx                 # Home page
-│   ├── shop/                    # Marketplace + product details
+│   │   ├── shop/                    # Marketplace + product details
+│   ├── assistant/               # Full-page AI chat (/assistant)
 │   ├── sign-in, sign-up, forgot-password, reset-password
 │   ├── api/auth/[...all]/       # Better Auth route handler
+│   ├── api/auth/token/          # Short-lived JWT minting for the Express API
+│   ├── api/assistant/           # Server-side Gemini chat route
 │   └── dashboard/
 │       ├── customer/            # Overview, cart, wishlist, checkout + result, orders, profile
 │       ├── manager/             # Overview, my store, add/edit product, orders, profile
 │       └── admin/               # Overview, users, managers, stores, products, orders, coupons, transactions, profile
 ├── components/
+│   ├── assistant/               # Chat panel, floating Ask GreenBasket widget, /assistant page
 │   ├── common/                  # Header, footer, shared UI
 │   ├── home/                    # Home page sections
 │   ├── shop/                    # Product cards and filters
