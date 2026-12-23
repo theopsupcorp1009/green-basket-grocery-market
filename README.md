@@ -1,271 +1,309 @@
-# GreenBasket — Smart Grocery Marketplace & Delivery
+# 🥬 GreenBasket
 
-GreenBasket is a full-stack grocery marketplace built with **Next.js (App Router)** and
-**Express + MongoDB**. It has a customer storefront and dashboard, a store manager
-dashboard and a platform admin dashboard, with **SSLCommerz hosted checkout** and
-**Cash on Delivery** payments.
+A smart grocery marketplace and delivery platform built with **Next.js**, **React**, and **Tailwind CSS**. Customers browse local grocery stores, fill a cart, pay with **SSLCommerz** or Cash on Delivery, and track their orders. Store managers run their own store, and admins oversee the whole platform. A **Gemini-powered AI assistant** helps shoppers plan meals and weekly lists. Everything is backed by a dedicated Express and MongoDB API.
 
-Backend repository: [green-basket-server](https://github.com/theopsupcorp1009/green-basket-server)
+🔗 **Live App:** [green-basket-grocery-market.vercel.app](https://green-basket-grocery-market.vercel.app)
+📦 **Client Repository:** [theopsupcorp1009/green-basket-grocery-market](https://github.com/theopsupcorp1009/green-basket-grocery-market)
+🖥️ **Live Server API:** [green-basket-server-drab.vercel.app](https://green-basket-server-drab.vercel.app/)
+📦 **Server Repository:** [theopsupcorp1009/green-basket-server](https://github.com/theopsupcorp1009/green-basket-server)
 
-## Features
+---
 
-- **Storefront** — home page with hero carousel, category browsing, how-it-works,
-  why-choose-us, shop marketplace with search/filter/sort, product details, wishlist
-  and cart (persisted in `localStorage`).
-- **Customer dashboard** — overview with live stats, cart, wishlist, checkout, order
-  history, cancel pending orders and profile management (including profile image
-  upload through the backend imgbb integration).
-- **Checkout** — delivery details, coupon validation (`/api/coupons/validate`),
-  delivery fee rules, order summary, **SSLCommerz** hosted payment or **Cash on
-  Delivery**.
-- **Payment result page** — reads the saved order and shows the final outcome
-  (success / failed / cancelled / pending), order and payment status badges,
-  transaction id, gateway transaction id, card type, paid time, gateway message and
-  items. The cart is cleared only after a successful payment; failed/cancelled
-  payments keep the cart so the shopper can retry.
-- **Store manager dashboard** — overview stats, products, add/edit product, store
-  settings and orders with the status flow: Pending → Confirmed → Processing → Ready
-  for Delivery → Out for Delivery → Delivered (or Cancelled).
-- **Admin dashboard** — platform overview with revenue chart, users, managers, stores,
-  products, orders, coupons, transactions and admin profile.
-- **Auth** — email/password + Google OAuth via Better Auth, forgot/reset password
-  flow, role-based dashboard routing (customer / manager / admin).
-- **JWT session verification & route protection** - every protected frontend to
-  backend call carries a short-lived signed JWT (`Authorization: Bearer ...`) minted
-  from the Better Auth session; the Express API verifies the token, the live session,
-  the user's active status and the real database role on every request. `src/proxy.js`
-  protects private routes: guests are redirected straight to `/sign-in?redirect=...`
-  and returned to the exact page (including query string) after login; signed-in users
-  are kept inside the dashboard that matches their role.
-- **AI Grocery Assistant** — a Gemini-powered chat available from the navbar
-  (**Ask Assistant** → `/assistant`) and from a fixed **Ask GreenBasket** button
-  with a floating chat panel that appears on every page. The assistant uses the
-  live product catalog to answer questions about weekly grocery lists, meal
-  prep, unit conversions and in-stock alternatives.
-- **UI** — emerald + slate theme, rounded cards, `next/image`, `react-toastify`
-  toasts, loading skeletons, 404/error pages and responsive layouts.
+## ✨ Features
 
-## Tech stack
+### Storefront
+- **Home page** with a three-slide hero carousel, category strip, featured products, special offers on discounted items, featured stores, a "How It Works" guide, and a "Why Choose GreenBasket" section, all with Motion animations
+- **Shop page** with search (product, store, or category), category filter, in-stock filter, sorting (discount, price low to high, price high to low), and **pagination** (8 products per page)
+- **Product details** page (sign-in required) showing image, category, description, unit, regular and discounted price, stock, and store info
+- **Cart** with a live count in the navbar, quantity controls, remove buttons, and a summary, saved in the browser
+- **Wishlist** to save favorite products and move them to the cart
+- Empty states for no products, empty cart, no orders, no search results, and no transactions
 
-- Next.js 16 (App Router, Turbopack), React 19, Tailwind CSS 4
-- Better Auth with the MongoDB adapter
-- `react-toastify` for notifications
-- Express + MongoDB backend (`green-basket-server`)
+### Customer
+- **Dashboard overview** with total, pending, completed, and cancelled orders plus recent orders
+- **Checkout** with a delivery address form, coupon validation, delivery fee rules, and an order summary
+- **Payment** through SSLCommerz hosted checkout or Cash on Delivery
+- **Payment result page** that shows the verified outcome (success, failed, cancelled, or pending) and refreshes pending payments automatically
+- **My Orders** with order number, store, date, total, payment status, order status, and order cancellation
+- Profile management with photo upload
 
-## Getting started
+### Store Manager
+- **Dashboard overview** with total, available, low stock, and out of stock products, orders, and total sales, with charts
+- **My Store** list with edit and delete for the manager's own products only
+- **Add Product** with image upload, category, unit, price, discount price, and stock
+- **Manage Orders** to move orders through Pending, Confirmed, Processing, Ready for Delivery, Out for Delivery, and Delivered, or cancel them
+- Profile management
 
-1. Start the backend first (see `green-basket-server/README.md`):
+### Admin
+- **Dashboard overview** with customers, managers, stores, products, orders, pending and delivered orders, and revenue from successful payments, plus a monthly revenue chart
+- **Manage Managers** and **Manage Users** with activate and deactivate
+- **Manage Stores**, **Products**, **Orders**, and **Coupons**
+- **Transactions** with transaction ID, order number, customer, amount, and payment status, filterable by status
+- Admin profile
 
-   ```bash
-   cd green-basket-server
-   npm install
-   cp .env.example .env   # fill in the values
-   node index.js          # http://localhost:5000
-   ```
+### AI Grocery Assistant
+- Gemini-powered chat available on every page through a floating **Ask GreenBasket** button and on a full `/assistant` page
+- Uses the live product catalog to suggest products, alternatives, weekly lists, meal-based groceries, and unit or quantity help
+- Quick prompts, a typing indicator, error messages with a retry button, and rate limit handling
 
-2. Start the frontend:
+### Platform
+- **Authentication** with [better-auth](https://www.better-auth.com/) and the MongoDB adapter: email and password plus Google sign-in
+- Registration with role choice (Customer or Store Manager), password validation (6+ characters, uppercase and lowercase), and no public admin sign-up
+- Forgot and reset password flow
+- **Role-based route protection** through the Next.js proxy, so each role stays inside its own dashboard, and guests are sent to sign in and then returned to the page they wanted
+- **Short-lived JWTs** minted from the session and verified by the API on every protected request
+- Toast notifications, loading skeletons, a custom 404 page, error pages, and responsive layouts for mobile, tablet, and desktop
 
-   ```bash
-   cd green-basket
-   npm install
-   cp .env.example .env   # fill in the values
-   npm run dev            # http://localhost:3000
-   ```
+---
 
-3. Open [http://localhost:3000](http://localhost:3000).
+## 🖥️ Tech Stack
 
-## Environment variables
+| Layer            | Technology                                              |
+|------------------|----------------------------------------------------------|
+| Framework        | [Next.js](https://nextjs.org/) 16 (App Router)           |
+| UI Library       | React 19 with React Compiler                             |
+| Styling          | Tailwind CSS v4                                          |
+| Animation        | Motion (Framer Motion)                                   |
+| Authentication   | better-auth, `@better-auth/mongo-adapter`, Google OAuth  |
+| Authorization    | JWT (`jose`)                                             |
+| AI               | Google Gemini via `@google/genai`                        |
+| Notifications    | react-toastify                                           |
+| Database         | MongoDB                                                  |
+| Payments         | SSLCommerz (processed by the server)                     |
+| Backend API      | [GreenBasket Server](https://github.com/theopsupcorp1009/green-basket-server) (Express + MongoDB) |
+| Deployment       | Vercel                                                   |
 
-Copy `.env.example` to `.env` in this repo. Never commit the real `.env`.
+### npm packages used
 
-| Variable | Description |
-| --- | --- |
-| `NEXT_PUBLIC_API_URL` | Origin of the Express API, e.g. `http://localhost:5000`. |
-| `BETTER_AUTH_URL` | Public origin of this app, e.g. `http://localhost:3000`. |
-| `BETTER_AUTH_SECRET` | Long random secret used by Better Auth. |
-| `MONGODB_URL` | MongoDB connection string for `greenbasket-database` (Better Auth users, sessions and accounts). |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google OAuth credentials. |
-| `JWT_SECRET` | Shared secret used by `/api/auth/token` to sign short-lived HS256 session JWTs. Must match `JWT_SECRET` in `green-basket-server/.env`. |
-| `GEMINI_API_KEY` | Server-side key for the Gemini API, used by `POST /api/assistant` (the AI Grocery Assistant). Never expose it with a `NEXT_PUBLIC_` prefix. |
-| `GEMINI_AI_MODEL` | Optional model override for the assistant. Leave empty to use the default `gemini-helium`. |
+`next`, `react`, `react-dom`, `better-auth`, `@better-auth/mongo-adapter`, `mongodb`, `jose`, `@google/genai`, `motion`, `react-toastify`, `dotenv`, `tailwindcss`, `@tailwindcss/turbopack`, `babel-plugin-react-compiler`, `eslint`, `eslint-config-next`
 
-### SSLCommerz configuration
+---
 
-SSLCommerz is processed by the backend, so its credentials belong in
-**`green-basket-server/.env`**:
+## 📂 Project Structure
+
+```
+green-basket/
+├── src/
+│   ├── app/
+│   │   ├── page.js                       # Home page
+│   │   ├── layout.js                     # Root layout
+│   │   ├── loading.jsx / error.jsx / global-error.jsx / not-found.jsx
+│   │   ├── shop/
+│   │   │   ├── page.jsx                  # Shop with search, filters, pagination
+│   │   │   └── [id]/page.jsx             # Product details (private)
+│   │   ├── assistant/page.js             # Full-page AI assistant
+│   │   ├── sign-in/ sign-up/ forgot-password/ reset-password/
+│   │   ├── dashboard/
+│   │   │   ├── page.jsx                  # Redirects to the role's dashboard
+│   │   │   ├── admin/                    # overview, managers, users, stores,
+│   │   │   │                             # products, orders, coupons,
+│   │   │   │                             # transactions, profile
+│   │   │   ├── manager/                  # overview, my-store, add-product,
+│   │   │   │                             # orders, profile
+│   │   │   └── customer/                 # overview, cart, wishlist, checkout,
+│   │   │                                 # orders, profile
+│   │   └── api/
+│   │       ├── auth/[...all]/route.js    # better-auth route handler
+│   │       ├── auth/token/route.js       # Issues a short-lived JWT for the API
+│   │       └── assistant/route.js        # Gemini assistant endpoint
+│   ├── components/
+│   │   ├── home/                         # Hero, categories, products, offers, stores, guides
+│   │   ├── shop/ProductCard.jsx
+│   │   ├── dashboard/                    # Sidebar, stat cards, charts, forms, badges
+│   │   ├── assistant/                    # Chat UI and floating launcher
+│   │   └── common/                       # Navbar, Footer, skeletons, toaster
+│   ├── context/                          # CartContext, WishlistContext
+│   ├── lib/                              # api, auth, redirect, validation, upload, format
+│   └── proxy.js                          # Route protection and role routing
+├── .env.example                          # Documented environment variables
+├── package.json
+└── next.config.mjs
+```
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- Node.js 18.18+ (recommended: latest LTS)
+- npm (or yarn / pnpm / bun)
+- A MongoDB database
+- Google OAuth credentials (optional)
+- A [Gemini API key](https://aistudio.google.com/apikey)
+- A running instance of the [GreenBasket Server](https://github.com/theopsupcorp1009/green-basket-server), local or hosted
+
+### Installation
+
+```bash
+# Clone the repository
+git clone https://github.com/theopsupcorp1009/green-basket-grocery-market.git
+cd green-basket-grocery-market
+
+# Install dependencies
+npm install
+
+# Create your environment file
+cp .env.example .env
+```
+
+### Environment Variables
+
+Fill in `.env`:
 
 ```env
-SSLCOMMERZ_STORE_ID=your_store_id
-SSLCOMMERZ_STORE_PASS=your_store_password
-SSLCOMMERZ_STORE_IS_LIVE=false
+# Backend API
+NEXT_PUBLIC_API_URL=http://localhost:5000
+
+# better-auth
+BETTER_AUTH_URL=http://localhost:3000
+BETTER_AUTH_SECRET=your_long_random_secret
+
+# MongoDB (same database the server uses)
+MONGODB_URL=your_mongodb_connection_string
+
+# Google OAuth (optional)
+GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_SECRET=your_google_client_secret
+
+# Must match the server exactly
+JWT_SECRET=your_shared_jwt_secret
+
+# AI assistant (server-side only)
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_AI_MODEL=
 ```
 
-- `SSLCOMMERZ_STORE_IS_LIVE=false` → sandbox (`https://sandbox.sslcommerz.com`)
-- `SSLCOMMERZ_STORE_IS_LIVE=true` → live (`https://securepay.sslcommerz.com`)
+- `JWT_SECRET` must be identical on the client and the server, and both must use the same MongoDB database.
+- `GEMINI_API_KEY` stays on the server and must never use a `NEXT_PUBLIC_` prefix.
+- `GEMINI_AI_MODEL` is optional and defaults to the model set in the code.
+- SSLCommerz credentials belong in the **server** `.env`, not here.
 
-The frontend never receives the store password. The checkout page calls
-`GET /api/payments/config` to show a **Test Mode (Sandbox)** or **Live** badge and
-disables SSLCommerz if the backend is not configured. See the backend README for the
-full payment flow, security checks and IPN setup.
+> Never commit `.env` or share real secrets publicly.
 
-## Session verification (JWT), roles and route protection
+### Run the development server
 
-GreenBasket uses **Better Auth for the browser session** (httpOnly cookie) and a
-**short-lived signed JWT for every frontend to Express API call**:
-
-1. `src/proxy.js` (Next.js 16 Proxy, formerly middleware) runs before `/dashboard/*`,
-   `/shop/:id`, `/sign-in` and `/sign-up`. It reads the real Better Auth session with
-   `auth.api.getSession()` and treats deactivated accounts as signed out.
-   - Guests visiting a private page are redirected **directly** to
-     `/sign-in?redirect=<encoded pathname + query string>`.
-   - After login the user is sent back to that exact page and query string when it is
-     allowed for their role; a dashboard page that belongs to another role (or a
-     missing/invalid `redirect`) falls back to the user's own role dashboard.
-   - Signed-in users visiting `/sign-in` or `/sign-up` are redirected to the
-     `redirect` page (if allowed for their role) or to their role dashboard.
-   - `/dashboard` goes to `/dashboard/admin`, `/dashboard/manager` or
-     `/dashboard/customer` depending on the role, and each role is kept inside its
-     own `/dashboard/<role>/*` area.
-2. `GET /api/auth/token` (`src/app/api/auth/token/route.js`) verifies the Better Auth
-   session server-side and signs a 15-minute HS256 JWT with `sub` (user id), `sid`
-   (Better Auth session id), `role`, `email`, `name`, issuer `green-basket` and
-   audience `green-basket-api`, using the shared `JWT_SECRET`. Inactive accounts get
-   `403`; guests get `401`.
-3. `src/lib/api.js` (`apiFetch`, `apiFetchOptionalAuth`, `getJwtToken`,
-   `clearJwtToken`, `redirectToSignIn`) fetches the token (cached in memory until
-   shortly before expiry), attaches `Authorization: Bearer <token>` and retries once
-   with a fresh token after a `401`. If the session is gone it clears the token and
-   replaces the page with `/sign-in?redirect=<current dashboard path + query>`.
-   `clearJwtToken()` runs on sign-in and sign-out so tokens are never reused across
-   sessions.
-4. `src/lib/redirect.js` holds the shared `normalizeRole`, `getRoleHome`,
-   `sanitizeRedirectPath`, `getDashboardRole` and `resolvePostLoginDestination`
-   helpers used by both `proxy.js` and the sign-in page.
-5. Every protected fetch/action in the customer, manager and admin dashboards uses
-   `apiFetch`; browser code no longer sends `userId`, `managerId` or `adminId`. The
-   Express API derives identity from the verified JWT (`Authorization: Bearer ...`),
-   checks the token signature/issuer/audience/expiry, the matching Better Auth
-   session row (exists, not expired, belongs to the same user), the active user
-   account and that the signed `role` claim still equals the role stored in MongoDB.
-   Missing/invalid/expired tokens return `401`; wrong roles return `403`.
-
-Auth-related files: `src/proxy.js`, `src/lib/redirect.js`, `src/lib/api.js`,
-`src/app/api/auth/token/route.js`, `src/app/sign-in/page.jsx`,
-`src/app/dashboard/layout.jsx` (client-side guard kept as defense in depth).
-
-## AI Grocery Assistant (Gemini)
-
-The assistant is built on the Gemini **Interactions API** through
-`@google/genai` (`ai.interactions.create`). The API key stays on the server: the
-browser only talks to the Next.js route handler.
-
-- **UI entry points**
-  - **Ask Assistant** in the navbar (desktop and mobile menus) opens the full-page
-    chat at `/assistant`.
-  - **Ask GreenBasket** is a fixed pill button (bottom-right) rendered by
-    `src/components/assistant/AskGreenBasket.jsx` in the root layout, so it is
-    present on every page. It opens the emerald chat panel above the button
-    (close with the X button, `Esc`, or by clicking the launcher again). The
-    floating panel is hidden on `/assistant`, where the full-page chat is shown.
-  - Both surfaces share `src/components/assistant/AssistantChat.jsx`: greeting
-    bubble, quick prompts (`Weekly List`, `Meal Prep`, `Units`, `Alternatives`),
-    typing indicator, input `Ask about groceries, meals...`, send button, inline
-    error message with **Try again**, and **New chat** on the full page.
-- **API route** — `POST /api/assistant` (`src/app/api/assistant/route.js`)
-  1. Validates `{ messages: [{ role: "user" | "assistant", content }] }` (last
-     message must be from the user, at most 2,000 characters per message, and the
-     most recent 16 turns / 12,000 characters are forwarded).
-  2. Reads the live catalog from `GET ${NEXT_PUBLIC_API_URL}/products` (the same
-     public storefront endpoint, which already hides deactivated stores) and puts
-     it in the system instruction. If the catalog is unreachable, the assistant
-     still answers general questions but is told not to invent products or prices.
-  3. Rebuilds the recent turns as `user_input` / `model_output` steps and calls
-     `ai.interactions.create({ model, store: false, system_instruction, input, generation_config })`
-     with `model = GEMINI_AI_MODEL || "gemini-helium"`. `store: false` means no
-     conversation is stored by the Gemini service; the chat history lives only in
-     the browser tab.
-  4. Returns `{ reply }` (plain text). The route retries once after a transient
-     client/network error and enforces a 60-second timeout.
-- **Errors** — missing `GEMINI_API_KEY` returns `503` ("not configured yet"),
-  invalid input returns `400`, too many requests returns `429` (best-effort
-  in-memory limit of 20 messages per minute per client, and an exhausted Gemini
-  quota returns `429` with a "usage limit reached" message), upstream failures
-  return `502` and timeouts return `504`. The UI shows the returned message with
-  a **Try again** button; the key is never sent to the browser or logged.
-- **Configuration** — add `GEMINI_API_KEY=...` (and optionally
-  `GEMINI_AI_MODEL=...`) to `green-basket/.env`, then restart `npm run dev`.
-  No backend change is needed because the catalog endpoint is already public.
-
-Assistant-related files: `src/app/api/assistant/route.js`, `src/lib/assistant.js`,
-`src/components/assistant/AssistantChat.jsx`,
-`src/components/assistant/AskGreenBasket.jsx`,
-`src/components/assistant/AssistantPage.jsx`, `src/app/assistant/page.js`.
-
-## Payment flow at a glance
-
-1. Shopper fills delivery details on `/dashboard/customer/checkout` and picks
-   **SSLCommerz** (or **Cash on Delivery**).
-2. The page calls `POST /api/payments/initiate` with the verified customer JWT (the
-   backend takes the customer identity from the token, never from the request body).
-   For SSLCommerz the backend opens a
-   hosted session, saves the order as `Pending` / `Unpaid` / `paymentOutcome: pending`
-   and returns the hosted `redirectUrl`; the browser is sent to SSLCommerz.
-3. After payment, SSLCommerz POSTs the browser to `/api/payments/success`, `/fail` or
-   `/cancel` on the backend. The backend validates successful payments with the
-   SSLCommerz validator API (transaction id, amount, currency), cross-checks fail /
-   cancel callbacks with the gateway's transaction-query API, updates the order and
-   transaction, counts the coupon once on first validated success, and redirects to
-   `/dashboard/customer/checkout/result`. A validated payment always wins over an
-   earlier unverified fail/cancel, and a paid order is never downgraded.
-4. The result page loads the saved order (never the URL `status`) and shows **Payment
-   Successful!**, **Payment Failed**, **Payment Cancelled** or **Payment Pending**.
-   While an online order is pending it automatically polls
-   `POST /api/payments/reconcile` (which only marks the order paid after real gateway
-   validation) and the **Refresh Status** button checks immediately, so the page
-   updates to the final outcome in real time. The cart is cleared only on success.
-
-The sign-in page is a plain email/password + Google sign-in form; no demo accounts
-are listed in the UI.
-
-### Sandbox test payment
-
-With `SSLCOMMERZ_STORE_IS_LIVE=false`, use the SSLCommerz sandbox test card:
-
-- Card number: `4111 1111 1111 1111`
-- Expiry: any future date (for example `12/30`), CVC: `111`
-- OTP page: enter `123456`, then choose **Success** or **Failed**
-
-## Scripts
-
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Start the Next.js dev server on port 3000. |
-| `npm run build` | Create a production build. |
-| `npm run start` | Serve the production build. |
-| `npm run lint` | Run ESLint. |
-
-## Project structure
-
+```bash
+npm run dev
 ```
-src/
-├── app/
-│   ├── page.jsx                 # Home page
-│   │   ├── shop/                    # Marketplace + product details
-│   ├── assistant/               # Full-page AI chat (/assistant)
-│   ├── sign-in, sign-up, forgot-password, reset-password
-│   ├── api/auth/[...all]/       # Better Auth route handler
-│   ├── api/auth/token/          # Short-lived JWT minting for the Express API
-│   ├── api/assistant/           # Server-side Gemini chat route
-│   └── dashboard/
-│       ├── customer/            # Overview, cart, wishlist, checkout + result, orders, profile
-│       ├── manager/             # Overview, my store, add/edit product, orders, profile
-│       └── admin/               # Overview, users, managers, stores, products, orders, coupons, transactions, profile
-├── components/
-│   ├── assistant/               # Chat panel, floating Ask GreenBasket widget, /assistant page
-│   ├── common/                  # Header, footer, shared UI
-│   ├── home/                    # Home page sections
-│   ├── shop/                    # Product cards and filters
-│   └── dashboard/               # Dashboard shell, badges, tables, states, icons
-├── context/                     # Cart and wishlist providers
-└── lib/                         # Auth client/server, JWT API client, redirect helpers, formatting, validation
+
+Open [http://localhost:3000](http://localhost:3000) in your browser to see the app.
+
+### Other scripts
+
+```bash
+npm run build   # Production build
+npm run start   # Start production server
+npm run lint    # Run ESLint
 ```
+
+---
+
+## 🔐 Test Accounts
+
+Admin accounts cannot be created through public registration. Sign-up only allows the **Customer** and **Manager** roles. To create an admin, register a normal account and set its `role` to `admin` in the `user` collection.
+
+| Role          | Email                          | Password                    |
+|---------------|--------------------------------|-----------------------------|
+| Admin         | _add the admin email_          | _share this privately_      |
+| Store Manager | _add the manager email_        | _share this privately_      |
+
+---
+
+## 🎛️ How to Use
+
+1. Open the **Home** page and click **Shop Now**, then browse or search the **Shop**.
+2. **Sign up** as a **Customer** to buy, or as a **Store Manager** to sell. You can also continue with Google.
+3. Open a product and add it to your **cart**. The navbar count updates instantly.
+4. Go to **Checkout**, fill in the delivery details, optionally apply a coupon, and choose **SSLCommerz** or **Cash on Delivery**.
+5. Track the order under **My Orders**. Cancel it while it is still pending.
+6. As a manager, add products under **Add Product** and move incoming orders through the delivery stages.
+7. As an admin, monitor users, stores, orders, coupons, and transactions from the dashboard.
+8. Click **Ask GreenBasket** on any page to get help with meals, weekly lists, and product alternatives.
+
+### Testing SSLCommerz payments
+
+The server runs SSLCommerz in sandbox mode by default. Use the test VISA card on the payment page:
+
+| Field       | Value                  |
+|-------------|------------------------|
+| Card number | `4111 1111 1111 1111`  |
+| Expiry      | Any future date        |
+| CVC         | `111`                  |
+| OTP         | `123456`               |
+
+The order is marked **Paid** only after the server validates the payment with SSLCommerz. The browser redirect alone never confirms a payment.
+
+---
+
+## 🔗 Backend Integration
+
+Protected calls send a short-lived JWT from `/api/auth/token` in the `Authorization: Bearer <token>` header, and the server checks the token, the live session, the account status, and the real role on every request.
+
+| Area      | Requests                                                                     |
+|-----------|------------------------------------------------------------------------------|
+| Storefront | `GET /products`                                                             |
+| Customer  | `GET /api/customers/overview`, `GET /api/customers/orders`, `PATCH /api/customers/orders/:id/cancel` |
+| Checkout  | `POST /api/coupons/validate`, `POST /api/payments/initiate`, `POST /api/payments/reconcile` |
+| Manager   | `GET /api/manager/overview`, `GET /api/manager/products`, `GET /api/manager/orders`, `PATCH /api/manager/orders/:id/status`, `POST/PUT/DELETE /api/products` |
+| Admin     | `/api/admin/*` for overview, managers, users, stores, products, orders, coupons, transactions |
+| Uploads   | `POST /api/uploads/image`                                                    |
+
+Full API documentation lives in the [server README](https://github.com/theopsupcorp1009/green-basket-server#readme).
+
+---
+
+## ⚠️ Notes
+
+- Cart and wishlist are stored in the browser's `localStorage`, so they are per device.
+- No email provider is connected. The password reset link is written to the server log instead of being emailed.
+- Prices and payments use USD. Orders under $35 pay a $2.99 delivery fee, and larger orders ship free.
+
+---
+
+## 🌐 Deployment
+
+This app is deployed on **Vercel**. Any push to the connected branch triggers an automatic build and deployment.
+
+To deploy your own copy:
+
+1. Push this repository to your GitHub account without the `.env` file.
+2. Import the project into [Vercel](https://vercel.com/new).
+3. Add all the environment variables listed above in the Vercel project settings.
+4. Set `BETTER_AUTH_URL` to your production domain and add the matching Google OAuth redirect URL.
+5. Point `NEXT_PUBLIC_API_URL` to your deployed server.
+6. Make sure the server's `CLIENT_URL` is set to this app's production URL so payment redirects return correctly.
+
+---
+
+## 🤝 Contributing
+
+Contributions, issues, and feature requests are welcome!
+
+1. Fork the project
+2. Create your feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add some amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+---
+
+## 📄 License
+
+This project is open source. Add your preferred license (e.g., MIT) here.
+
+---
+
+## 🙏 Acknowledgments
+
+- Built with [Next.js](https://nextjs.org/) and [create-next-app](https://nextjs.org/docs/app/api-reference/cli/create-next-app)
+- Authentication powered by [better-auth](https://www.better-auth.com/)
+- AI assistant powered by [Google Gemini](https://ai.google.dev/)
+- Payments by [SSLCommerz](https://www.sslcommerz.com/)
+- Hosted on [Vercel](https://vercel.com/)
+
+---
+
+## 📝 Project Summary
+
+**GreenBasket** is a full-stack grocery marketplace split into two projects: a Next.js frontend and an Express and MongoDB backend. Customers shop across multiple stores, pay online or on delivery, and follow each order to the door, while store managers handle their own inventory and orders and admins monitor the whole platform with live statistics and charts. The frontend uses the App Router with React 19 and the React Compiler, authenticates users with better-auth (email and password plus Google), and sends short-lived JWTs to an API that re-checks roles and ownership on every call. Payments are confirmed only after server-side validation with SSLCommerz, and a Gemini-powered assistant uses the live catalog to suggest products, alternatives, and meal plans. The project demonstrates practical experience with role-based access control, payment gateway integration, MongoDB aggregation for analytics, AI integration, and deploying separate frontend and backend services on Vercel.
