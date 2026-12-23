@@ -3,16 +3,10 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { getDashboardRole } from "@/lib/redirect";
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
 
 const getRole = (user) => String(user?.role || "customer").toLowerCase();
-
-const getRoleFromPath = (pathname) => {
-  if (pathname.startsWith("/dashboard/admin")) return "admin";
-  if (pathname.startsWith("/dashboard/manager")) return "manager";
-  if (pathname.startsWith("/dashboard/customer")) return "customer";
-  return null;
-};
 
 const getRoleHome = (role) => {
   if (role === "admin") return "/dashboard/admin";
@@ -58,7 +52,7 @@ export default function DashboardLayout({ children }) {
 
   const user = session?.user;
   const role = getRole(user);
-  const pathRole = getRoleFromPath(pathname);
+  const pathRole = getDashboardRole(pathname);
   const roleHome = getRoleHome(role);
 
   useEffect(() => {

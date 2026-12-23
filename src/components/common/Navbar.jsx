@@ -18,19 +18,14 @@ const desktopNavLinks = [
   { label: "Dashboard", href: "/dashboard" },
 ];
 
-// Mobile account menu order follows the product requirements:
-// Home, Dashboard, Shop, Ask Assistant, Profile, Log out.
-const mobileAccountLinks = [
-  { label: "Home", href: "/", icon: "home" },
-  { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
-  { label: "Shop", href: "/shop", icon: "shop" },
-  { label: "Ask Assistant", href: "/assistant", icon: "assistant" },
-];
-
+// Guest menu keeps the Explore links followed by Login and Register in the
+// same row style and alignment.
 const mobileGuestLinks = [
   { label: "Home", href: "/", icon: "home" },
   { label: "Shop", href: "/shop", icon: "shop" },
   { label: "Ask Assistant", href: "/assistant", icon: "assistant" },
+  { label: "Login", href: "/sign-in", icon: "login" },
+  { label: "Register", href: "/sign-up", icon: "register" },
 ];
 
 const roleLabels = {
@@ -228,23 +223,12 @@ const Navbar = () => {
   const { data: session, isPending } = authClient.useSession();
   const user = session?.user;
   const role = getRole(user);
+  const isSignedIn = !isPending && Boolean(user);
   const profileHref = user ? getProfileHref(user) : "/sign-in";
 
   const isActive = (href) => {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(href + "/");
-  };
-
-  const isProfileActive =
-    Boolean(user) &&
-    (pathname === profileHref || pathname.startsWith(profileHref + "/"));
-
-  // Keep Dashboard highlighted only on dashboard pages that are not the
-  // separate Profile entry shown in the mobile menu.
-  const isMobileLinkActive = (href) => {
-    if (href !== "/dashboard") return isActive(href);
-    if (pathname === "/dashboard") return true;
-    return pathname.startsWith("/dashboard/") && !isProfileActive;
   };
 
   const closeOverlays = () => {
@@ -345,9 +329,10 @@ const Navbar = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [menuOpen, profileOpen]);
 
-  // Prevent the page behind the mobile side menu from scrolling.
+  // Prevent the page behind the mobile side menu from scrolling. The signed-in
+  // menu is an inline dropdown, so only the guest side drawer needs the lock.
   useEffect(() => {
-    if (!menuOpen) return undefined;
+    if (!menuOpen || isSignedIn) return undefined;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -355,7 +340,7 @@ const Navbar = () => {
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [menuOpen]);
+  }, [menuOpen, isSignedIn]);
 
   // Close mobile overlays if the viewport is resized to the desktop layout.
   useEffect(() => {
@@ -526,40 +511,70 @@ const Navbar = () => {
             )}
           </div>
 
-          {/* Mobile rounded profile icon (between cart and menu when logged in) */}
-          {!isPending && user && (
-            <div ref={mobileProfileRef} className="relative md:hidden">
+          {/* Mobile profile dropdown (previous signed-in design) */}
+          {isSignedIn && (
+            <div ref={mobileProfileRef} className="relative min-w-0 md:hidden">
               <button
                 type="button"
                 onClick={toggleProfile}
                 aria-label="Profile menu"
                 aria-expanded={profileOpen}
                 aria-controls={
-                  profileOpen ? "mobile-profile-popover" : undefined
+                  profileOpen ? "mobile-profile-dropdown" : undefined
                 }
-                className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-white transition-all ${
-                  profileOpen
-                    ? "border-emerald-600 ring-2 ring-emerald-100"
-                    : "border-emerald-100 hover:border-emerald-400"
-                }`}
+                className="flex min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-white py-1.5 pl-1.5 pr-2.5 transition-colors hover:border-emerald-300"
               >
                 <ProfileAvatar
                   user={user}
-                  size={36}
-                  className="h-full w-full text-xs"
+                  size={28}
+                  className="h-7 w-7 text-[11px]"
                 />
+
+                <span className="hidden max-w-[110px] truncate text-sm font-semibold text-slate-800 sm:inline-block">
+                  {user.name}
+                </span>
+
+                <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 lg:inline-block">
+                  {roleLabels[role] || "CUSTOMER"}
+                </span>
+
+                <svg
+                  className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                    profileOpen ? "rotate-180" : ""
+                  }`}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
               </button>
 
               {profileOpen && (
                 <div
-                  id="mobile-profile-popover"
-                  className="fixed right-3 top-[4.5rem] z-50 w-[min(20rem,calc(100vw-1.5rem))] md:hidden"
+                  id="mobile-profile-dropdown"
+                  className="absolute right-0 top-full z-50 mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg"
                 >
-                  <ProfilePopover
-                    user={user}
-                    role={role}
-                    onClose={closeOverlays}
-                  />
+                  <Link
+                    href={profileHref}
+                    onClick={closeOverlays}
+                    className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                  >
+                    <NavIcon name="profile" className="h-4 w-4 text-slate-500" />
+                    Profile Settings
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
+                  >
+                    <NavIcon name="logout" className="h-4 w-4" />
+                    Logout
+                  </button>
                 </div>
               )}
             </div>
@@ -574,7 +589,7 @@ const Navbar = () => {
             aria-controls="mobile-navigation"
             onClick={toggleMenu}
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors md:hidden ${
-              menuOpen
+              menuOpen && !isSignedIn
                 ? "bg-emerald-600 text-white hover:bg-emerald-700"
                 : "bg-slate-100 text-slate-800 hover:bg-slate-200"
             }`}
@@ -606,144 +621,121 @@ const Navbar = () => {
         </div>
       </nav>
 
-      {/* Mobile side menu backdrop */}
-      <div
-        aria-hidden="true"
-        onClick={closeMenu}
-        className={`fixed inset-x-0 bottom-0 top-16 z-40 bg-slate-950/45 backdrop-blur-[2px] transition-opacity duration-200 md:hidden ${
-          menuOpen ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
-      />
+      {/* Mobile menu for signed-in users (previous dropdown design) */}
+      {isSignedIn && menuOpen && (
+        <div
+          ref={menuPanelRef}
+          id="mobile-navigation"
+          className="border-t border-slate-200 bg-white px-4 py-3 md:hidden"
+        >
+          <ul className="flex flex-col gap-1">
+            {desktopNavLinks.map((link) => (
+              <li key={link.href}>
+                <Link
+                  href={link.href}
+                  onClick={closeOverlays}
+                  aria-current={isActive(link.href) ? "page" : undefined}
+                  className={`block rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    isActive(link.href)
+                      ? "bg-emerald-50 text-emerald-600"
+                      : "text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
 
-      {/* Mobile side menu */}
-      <aside
-        ref={menuPanelRef}
-        id="mobile-navigation"
-        aria-label="Mobile navigation"
-        aria-hidden={!menuOpen}
-        inert={!menuOpen}
-        className={`fixed bottom-0 right-0 top-16 z-50 flex w-[min(19rem,85vw)] flex-col border-l border-slate-200 bg-white shadow-2xl transition-transform duration-300 ease-out md:hidden ${
-          menuOpen ? "translate-x-0" : "translate-x-full"
-        }`}
-      >
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
-          {isPending ? (
-            <div className="space-y-2 px-1" aria-hidden="true">
-              {[0, 1, 2, 3, 4].map((item) => (
-                <span
-                  key={item}
-                  className="block h-10 animate-pulse rounded-xl bg-slate-100"
-                />
-              ))}
+          <div className="mt-2 border-t border-slate-200 pt-2">
+            <Link
+              href={profileHref}
+              onClick={closeOverlays}
+              aria-current={isActive(profileHref) ? "page" : undefined}
+              className={`block rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                isActive(profileHref)
+                  ? "bg-emerald-50 text-emerald-600"
+                  : "text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              Profile Settings
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
+            >
+              Logout
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Guest mobile side menu */}
+      {!isSignedIn && (
+        <>
+          <div
+            aria-hidden="true"
+            onClick={closeMenu}
+            className={`fixed inset-x-0 bottom-0 top-16 z-40 bg-slate-950/45 backdrop-blur-[2px] transition-opacity duration-200 md:hidden ${
+              menuOpen ? "opacity-100" : "pointer-events-none opacity-0"
+            }`}
+          />
+
+          <aside
+            ref={menuPanelRef}
+            id="mobile-navigation"
+            aria-label="Mobile navigation"
+            aria-hidden={!menuOpen}
+            inert={!menuOpen}
+            className={`fixed bottom-0 right-0 top-16 z-50 flex w-[min(19rem,85vw)] flex-col border-l border-slate-200 bg-white shadow-2xl transition-transform duration-300 ease-out md:hidden ${
+              menuOpen ? "translate-x-0" : "translate-x-full"
+            }`}
+          >
+            <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+              {isPending ? (
+                <div className="space-y-2 px-1" aria-hidden="true">
+                  {[0, 1, 2, 3, 4].map((item) => (
+                    <span
+                      key={item}
+                      className="block h-10 animate-pulse rounded-xl bg-slate-100"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Welcome
+                  </p>
+
+                  <ul className="space-y-1">
+                    {mobileGuestLinks.map((link) => (
+                      <li key={link.href}>
+                        <Link
+                          href={link.href}
+                          onClick={closeOverlays}
+                          aria-current={isActive(link.href) ? "page" : undefined}
+                          className={getMobileItemClass(isActive(link.href))}
+                        >
+                          <NavIcon name={link.icon} />
+                          {link.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
-          ) : user ? (
-            <>
-              <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Menu
+
+            <div className="border-t border-slate-100 px-5 py-4">
+              <p className="text-[11px] leading-relaxed text-slate-400">
+                Fresh groceries from trusted local stores.
               </p>
-
-              <ul className="space-y-1">
-                {mobileAccountLinks.map((link) => {
-                  const active = isMobileLinkActive(link.href);
-
-                  return (
-                    <li key={link.href}>
-                      <Link
-                        href={link.href}
-                        onClick={closeOverlays}
-                        aria-current={active ? "page" : undefined}
-                        className={getMobileItemClass(active)}
-                      >
-                        <NavIcon name={link.icon} />
-                        {link.label}
-                      </Link>
-                    </li>
-                  );
-                })}
-
-                <li>
-                  <Link
-                    href={profileHref}
-                    onClick={closeOverlays}
-                    aria-current={isProfileActive ? "page" : undefined}
-                    className={getMobileItemClass(isProfileActive)}
-                  >
-                    <NavIcon name="profile" />
-                    Profile
-                  </Link>
-                </li>
-              </ul>
-
-              <div className="my-4 border-t border-slate-100" />
-
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-rose-600 transition-colors hover:bg-rose-50"
-              >
-                <NavIcon name="logout" />
-                Log out
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Welcome
-              </p>
-
-              <div className="space-y-2.5 px-1">
-                <Link
-                  href="/sign-in"
-                  onClick={closeOverlays}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700"
-                >
-                  <NavIcon name="login" />
-                  Login
-                </Link>
-
-                <Link
-                  href="/sign-up"
-                  onClick={closeOverlays}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-100"
-                >
-                  <NavIcon name="register" />
-                  Register
-                </Link>
-              </div>
-
-              <div className="my-5 flex items-center gap-3 px-1">
-                <span className="h-px flex-1 bg-slate-100" />
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Explore
-                </span>
-                <span className="h-px flex-1 bg-slate-100" />
-              </div>
-
-              <ul className="space-y-1">
-                {mobileGuestLinks.map((link) => (
-                  <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      onClick={closeOverlays}
-                      aria-current={isActive(link.href) ? "page" : undefined}
-                      className={getMobileItemClass(isActive(link.href))}
-                    >
-                      <NavIcon name={link.icon} />
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-
-        <div className="border-t border-slate-100 px-5 py-4">
-          <p className="text-[11px] leading-relaxed text-slate-400">
-            Fresh groceries from trusted local stores.
-          </p>
-        </div>
-      </aside>
+            </div>
+          </aside>
+        </>
+      )}
     </header>
   );
 };

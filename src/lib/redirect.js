@@ -40,9 +40,19 @@ export const sanitizeRedirectPath = (value) => {
   return path;
 };
 
-// Returns the role that owns a dashboard path, or null for non-dashboard paths.
+// Dashboard pages that every signed-in role may open. The cart lives under the
+// customer area for routing history, but admins and managers also use it.
+const SHARED_DASHBOARD_PATHS = new Set(["/dashboard/customer/cart"]);
+
+export const isSharedDashboardPath = (pathname) =>
+  SHARED_DASHBOARD_PATHS.has(String(pathname || "").split(/[?#]/)[0]);
+
+// Returns the role that owns a dashboard path, or null for non-dashboard paths
+// and pages shared by every signed-in role.
 export const getDashboardRole = (pathname) => {
   const path = String(pathname || "").split(/[?#]/)[0];
+
+  if (isSharedDashboardPath(path)) return null;
 
   if (path === "/dashboard/admin" || path.startsWith("/dashboard/admin/")) {
     return "admin";

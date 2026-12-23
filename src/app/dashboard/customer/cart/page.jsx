@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import { authClient } from "@/lib/auth-client";
 import { useCart } from "@/context/CartContext";
 import { formatCount, formatCurrency } from "@/lib/format";
 
@@ -69,6 +70,7 @@ const StoreIcon = ({ className = "h-4 w-4" }) => (
 );
 
 const CartPage = () => {
+  const { data: session } = authClient.useSession();
   const {
     cartItems,
     cartCount,
@@ -79,6 +81,8 @@ const CartPage = () => {
   } = useCart();
 
   const isEmpty = cartItems.length === 0;
+  const canCheckout =
+    String(session?.user?.role || "customer").toLowerCase() === "customer";
 
   const handleIncrease = (item) => {
     const quantity = Number(item.quantity) || 1;
@@ -320,13 +324,20 @@ const CartPage = () => {
                 final total may be lower than the subtotal above.
               </p>
 
-              <Link
-                href="/dashboard/customer/checkout"
-                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
-              >
-                Proceed to Checkout
-                <ArrowRightIcon />
-              </Link>
+              {canCheckout ? (
+                <Link
+                  href="/dashboard/customer/checkout"
+                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                >
+                  Proceed to Checkout
+                  <ArrowRightIcon />
+                </Link>
+              ) : (
+                <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-relaxed text-slate-600">
+                  Checkout is available for customer accounts. You can still
+                  review or update the items in this cart.
+                </p>
+              )}
 
               <Link
                 href="/shop"
