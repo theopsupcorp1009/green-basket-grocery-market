@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
+import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import { useCart } from "@/context/CartContext";
 import { formatCount, formatCurrency } from "@/lib/format";
 
@@ -71,6 +73,7 @@ const StoreIcon = ({ className = "h-4 w-4" }) => (
 
 const CartPage = () => {
   const { data: session } = authClient.useSession();
+  const [itemToRemove, setItemToRemove] = useState(null);
   const {
     cartItems,
     cartCount,
@@ -115,9 +118,13 @@ const CartPage = () => {
     toast.success(`${item.name} quantity decreased to ${quantity - 1}.`);
   };
 
-  const handleRemove = (item) => {
-    removeFromCart(item._id);
-    toast.success(`${item.name} removed from cart.`);
+  const closeRemoveDialog = () => setItemToRemove(null);
+
+  const handleConfirmRemove = () => {
+    if (!itemToRemove) return;
+    removeFromCart(itemToRemove._id);
+    toast.success(`${itemToRemove.name} removed from cart.`);
+    setItemToRemove(null);
   };
 
   return (
@@ -234,7 +241,7 @@ const CartPage = () => {
 
                       <button
                         type="button"
-                        onClick={() => handleRemove(item)}
+                        onClick={() => setItemToRemove(item)}
                         aria-label={`Remove ${item.name} from cart`}
                         className="mt-3 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
                       >
@@ -349,6 +356,18 @@ const CartPage = () => {
           </aside>
         </div>
       )}
+
+      {itemToRemove && (
+        <ConfirmDialog
+          title={`Remove "${itemToRemove.name}" from your cart?`}
+          description="This item and its selected quantity will be removed from your cart. You can add it again from the shop anytime."
+          icon={<TrashIcon className="h-5 w-5" />}
+          confirmLabel="Yes, Remove Item"
+          onConfirm={handleConfirmRemove}
+          onClose={closeRemoveDialog}
+        />
+      )}
+
       <ToastContainer position="top-center" autoClose={1000} />
     </div>
   );

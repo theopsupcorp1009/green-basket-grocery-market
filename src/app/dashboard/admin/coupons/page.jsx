@@ -125,6 +125,8 @@ const AdminCouponsPage = () => {
 
   // Row actions
   const [togglingId, setTogglingId] = useState(null);
+  const [couponToPause, setCouponToPause] = useState(null);
+  const [toggleError, setToggleError] = useState("");
   const [couponToDelete, setCouponToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -278,6 +280,7 @@ const AdminCouponsPage = () => {
     }
 
     setTogglingId(coupon._id);
+    setToggleError("");
 
     try {
       const response = await apiFetch(
@@ -291,10 +294,11 @@ const AdminCouponsPage = () => {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok || !data?.coupon) {
-        toast.error(
+        const message =
           data?.message ||
-            `Could not update coupon ${coupon.code}. Please try again.`
-        );
+          `Could not update coupon ${coupon.code}. Please try again.`;
+        setToggleError(message);
+        toast.error(message);
         return;
       }
 
@@ -305,6 +309,7 @@ const AdminCouponsPage = () => {
           item._id === updatedCoupon._id ? updatedCoupon : item
         )
       );
+      setCouponToPause(null);
       toast.success(
         data.message ||
           (updatedCoupon.active
@@ -312,10 +317,24 @@ const AdminCouponsPage = () => {
             : `Coupon ${updatedCoupon.code} has been paused.`)
       );
     } catch {
-      toast.error("Could not reach the server. Please try again.");
+      const message = "Could not reach the server. Please try again.";
+      setToggleError(message);
+      toast.error(message);
     } finally {
       setTogglingId(null);
     }
+  };
+
+  const openPauseDialog = (coupon) => {
+    if (togglingId || deleting) return;
+    setToggleError("");
+    setCouponToPause(coupon);
+  };
+
+  const closePauseDialog = () => {
+    if (togglingId) return;
+    setCouponToPause(null);
+    setToggleError("");
   };
 
   const openDeleteDialog = (coupon) => {
@@ -802,7 +821,11 @@ const AdminCouponsPage = () => {
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => handleToggleActive(coupon)}
+                            onClick={() =>
+                              coupon.active
+                                ? openPauseDialog(coupon)
+                                : handleToggleActive(coupon)
+                            }
                             disabled={rowBusy}
                             aria-label={`${toggleLabel} coupon ${coupon.code}`}
                             className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
@@ -843,6 +866,20 @@ const AdminCouponsPage = () => {
             discount.
           </p>
         </section>
+      )}
+
+      {couponToPause && (
+        <ConfirmDialog
+          title={`Pause coupon ${couponToPause.code}?`}
+          description="Customers won't be able to apply this code at checkout while it's paused. You can resume it anytime, and past orders keep their discount."
+          icon={<TicketIcon className="h-5 w-5" />}
+          confirmLabel="Yes, Pause Coupon"
+          busyLabel="Pausing..."
+          busy={togglingId === couponToPause._id}
+          error={toggleError}
+          onConfirm={() => handleToggleActive(couponToPause)}
+          onClose={closePauseDialog}
+        />
       )}
 
       {couponToDelete && (

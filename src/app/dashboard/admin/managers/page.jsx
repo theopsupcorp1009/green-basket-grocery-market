@@ -18,6 +18,7 @@ import {
   BanIcon,
   ChevronDownIcon,
   SpinnerIcon,
+  StoreIcon,
   UsersIcon,
 } from "@/components/dashboard/icons";
 import { formatCount } from "@/lib/format";
@@ -51,6 +52,9 @@ const AdminManagersPage = () => {
   // Store assignment in progress: keep the chosen store visible until the API answers
   const [updatingManagerId, setUpdatingManagerId] = useState(null);
   const [pendingStoreId, setPendingStoreId] = useState("");
+  // Reassigning a store changes what the manager can access, so it asks first
+  const [storeToAssign, setStoreToAssign] = useState(null);
+  const [assignError, setAssignError] = useState("");
 
   // Activate / deactivate in progress + the manager waiting for confirmation
   const [togglingId, setTogglingId] = useState(null);
@@ -109,18 +113,22 @@ const AdminManagersPage = () => {
     return () => controller.abort();
   }, [userId, sessionPending, reloadKey]);
 
+  // Saves the new store; returns { ok, message } and shows the matching toast
   const handleStoreChange = async (manager, nextStoreId) => {
     if (updatingManagerId || togglingId || nextStoreId === manager.storeId) {
-      return;
+      return { ok: false, message: "" };
     }
 
     if (!userId) {
-      toast.error("Your session has expired. Please sign in again.");
-      return;
+      const message = "Your session has expired. Please sign in again.";
+      setAssignError(message);
+      toast.error(message);
+      return { ok: false, message };
     }
 
     setUpdatingManagerId(manager.id);
     setPendingStoreId(nextStoreId);
+    setAssignError("");
 
     try {
       const response = await apiFetch(
@@ -134,10 +142,11 @@ const AdminManagersPage = () => {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok || !data?.manager) {
-        toast.error(
-          data?.message || "Could not assign the store. Please try again."
-        );
-        return;
+        const message =
+          data?.message || "Could not assign the store. Please try again.";
+        setAssignError(message);
+        toast.error(message);
+        return { ok: false, message };
       }
 
       const updatedManager = data.manager;
@@ -153,11 +162,51 @@ const AdminManagersPage = () => {
             updatedManager.storeName
           }.`
       );
+      return { ok: true, message: data.message || "" };
     } catch {
-      toast.error("Could not reach the server. Please try again.");
+      const message = "Could not reach the server. Please try again.";
+      setAssignError(message);
+      toast.error(message);
+      return { ok: false, message };
     } finally {
       setUpdatingManagerId(null);
       setPendingStoreId("");
+    }
+  };
+
+  const requestStoreChange = (manager, nextStoreId) => {
+    if (
+      updatingManagerId ||
+      togglingId ||
+      storeToAssign ||
+      nextStoreId === manager.storeId
+    ) {
+      return;
+    }
+
+    if (!userId) {
+      toast.error("Your session has expired. Please sign in again.");
+      return;
+    }
+
+    setAssignError("");
+    setStoreToAssign({ manager, nextStoreId });
+  };
+
+  const closeStoreDialog = () => {
+    if (updatingManagerId) return;
+    setStoreToAssign(null);
+    setAssignError("");
+  };
+
+  const handleConfirmStoreChange = async () => {
+    if (!storeToAssign || updatingManagerId) return;
+
+    const { manager, nextStoreId } = storeToAssign;
+    const result = await handleStoreChange(manager, nextStoreId);
+
+    if (result.ok) {
+      setStoreToAssign(null);
     }
   };
 
@@ -231,7 +280,15 @@ const AdminManagersPage = () => {
   };
 
   const hasManagers = managers.length > 0;
-  const rowBusy = Boolean(togglingId) || Boolean(updatingManagerId);
+  const rowBusy =
+    Boolean(togglingId) || Boolean(updatingManagerId) || Boolean(storeToAssign);
+
+  const pendingAssignManager = storeToAssign?.manager;
+  const pendingAssignName =
+    pendingAssignManager?.name || pendingAssignManager?.email || "this manager";
+  const pendingAssignStoreName =
+    stores.find((store) => store.storeId === storeToAssign?.nextStoreId)
+      ?.storeName || storeToAssign?.nextStoreId;
 
   return (
     <div className="w-full">
@@ -307,7 +364,9 @@ const AdminManagersPage = () => {
                   const isActive = manager.active !== false;
                   const selectValue = isUpdatingStore
                     ? pendingStoreId
-                    : manager.storeId;
+                    : storeToAssign?.manager.id === manager.id
+                      ? storeToAssign.nextStoreId
+                      : manager.storeId;
                   const displayName = manager.name || manager.email || "manager";
 
                   return (
@@ -346,7 +405,7 @@ const AdminManagersPage = () => {
                           <select
                             value={selectValue}
                             onChange={(event) =>
-                              handleStoreChange(manager, event.target.value)
+                              requestStoreChange(manager, event.target.value)
                             }
                             disabled={rowBusy}
                             aria-label={`Assigned store for ${
@@ -434,6 +493,33 @@ const AdminManagersPage = () => {
             and orders are kept.
           </p>
         </section>
+      )}
+
+      {storeToAssign && (
+        <ConfirmDialog
+          title={`Reassign ${pendingAssignName} to "${pendingAssignStoreName}"?`}
+          description={
+            <>
+              Their dashboard will switch from{" "}
+              <span className="font-bold text-slate-900">
+                {pendingAssignManager?.storeName || "their current store"}
+              </span>{" "}
+              to{" "}
+              <span className="font-bold text-slate-900">
+                {pendingAssignStoreName}
+              </span>
+              . They will only see products, orders, and analytics for the newly
+              assigned store. You can reassign them again anytime.
+            </>
+          }
+          icon={<StoreIcon className="h-5 w-5" />}
+          confirmLabel="Yes, Reassign Store"
+          busyLabel="Saving..."
+          busy={updatingManagerId === storeToAssign.manager.id}
+          error={assignError}
+          onConfirm={handleConfirmStoreChange}
+          onClose={closeStoreDialog}
+        />
       )}
 
       {managerToDeactivate && (

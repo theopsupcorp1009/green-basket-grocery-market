@@ -6,6 +6,7 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
+import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import {
   IMAGE_ACCEPT,
   MAX_IMAGE_MB,
@@ -141,12 +142,14 @@ const ProfileSettings = ({ roleLabel = "Customer", showStore = false }) => {
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
 
   // Profile picture: uploaded as a file to imgbb and saved right away
   const [savedImage, setSavedImage] = useState("");
   const [photoPreview, setPhotoPreview] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState("");
+  const [removePhotoConfirmOpen, setRemovePhotoConfirmOpen] = useState(false);
   const photoInputRef = useRef(null);
 
   // Load the customer's saved profile
@@ -251,7 +254,7 @@ const ProfileSettings = ({ roleLabel = "Customer", showStore = false }) => {
     return !firstInvalid;
   };
 
-  const handleSubmit = async (event) => {
+  const handleSubmit = (event) => {
     event.preventDefault();
 
     if (saving) return;
@@ -270,7 +273,25 @@ const ProfileSettings = ({ roleLabel = "Customer", showStore = false }) => {
       return;
     }
 
+    if (!isDirty) {
+      toast.info("Your profile is already up to date.");
+      return;
+    }
+
+    setSaveConfirmOpen(true);
+  };
+
+  const closeSaveConfirm = () => {
+    if (saving) return;
+    setSaveConfirmOpen(false);
+    setSaveError("");
+  };
+
+  const handleConfirmSave = async () => {
+    if (saving || !userId) return;
+
     setSaving(true);
+    setSaveError("");
 
     try {
       const response = await apiFetch(`${API_URL}/api/customers/profile`, {
@@ -309,6 +330,7 @@ const ProfileSettings = ({ roleLabel = "Customer", showStore = false }) => {
       setSavedImage(profile.image || "");
       setStoreName(profile.storeName || "");
       setFieldErrors({ name: "", phone: "", address: "" });
+      setSaveConfirmOpen(false);
       toast.success("Profile updated successfully");
 
       // Refresh the shared session so the Navbar and Sidebar show the new name
@@ -410,6 +432,18 @@ const ProfileSettings = ({ roleLabel = "Customer", showStore = false }) => {
     }
   };
 
+  const openRemovePhotoConfirm = () => {
+    if (photoBusy) return;
+    setPhotoError("");
+    setRemovePhotoConfirmOpen(true);
+  };
+
+  const closeRemovePhotoConfirm = () => {
+    if (photoBusy) return;
+    setRemovePhotoConfirmOpen(false);
+    setPhotoError("");
+  };
+
   const handleRemovePhoto = async () => {
     if (photoBusy) return;
 
@@ -426,6 +460,7 @@ const ProfileSettings = ({ roleLabel = "Customer", showStore = false }) => {
     try {
       const profile = await persistImage("");
       setSavedImage(profile.image || "");
+      setRemovePhotoConfirmOpen(false);
       toast.success("Profile picture removed.");
       await refreshSession();
     } catch (err) {
@@ -574,7 +609,7 @@ const ProfileSettings = ({ roleLabel = "Customer", showStore = false }) => {
                     {avatarSrc && (
                       <button
                         type="button"
-                        onClick={handleRemovePhoto}
+                        onClick={openRemovePhotoConfirm}
                         disabled={photoBusy}
                         className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
                       >
@@ -791,6 +826,35 @@ const ProfileSettings = ({ roleLabel = "Customer", showStore = false }) => {
           </section>
         )}
       </div>
+
+      {saveConfirmOpen && (
+        <ConfirmDialog
+          title="Save profile changes?"
+          description="Your name, phone number, and delivery address will be updated on your account."
+          icon={<UserIcon className="h-5 w-5" />}
+          tone="primary"
+          confirmLabel="Yes, Save Changes"
+          busyLabel="Saving..."
+          busy={saving}
+          error={saveError}
+          onConfirm={handleConfirmSave}
+          onClose={closeSaveConfirm}
+        />
+      )}
+
+      {removePhotoConfirmOpen && (
+        <ConfirmDialog
+          title="Remove profile photo?"
+          description="Your profile photo will be removed from your account and replaced with your initials."
+          icon={<UserIcon className="h-5 w-5" />}
+          confirmLabel="Yes, Remove Photo"
+          busyLabel="Removing..."
+          busy={photoBusy}
+          error={photoError}
+          onConfirm={handleRemovePhoto}
+          onClose={closeRemovePhotoConfirm}
+        />
+      )}
 
       <ToastContainer position="top-center" autoClose={1000} />
     </div>

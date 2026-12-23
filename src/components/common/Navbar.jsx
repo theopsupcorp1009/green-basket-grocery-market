@@ -10,6 +10,7 @@ import { clearJwtToken } from "@/lib/api";
 import { globalToastOptions } from "@/lib/toast";
 import { isImgBBImage } from "@/lib/upload";
 import { useCart } from "@/context/CartContext";
+import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 
 const desktopNavLinks = [
   { label: "Home", href: "/" },
@@ -211,6 +212,9 @@ const getMobileItemClass = (active) =>
 const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const { cartCount } = useCart();
   const pathname = usePathname();
   const router = useRouter();
@@ -248,31 +252,49 @@ const Navbar = () => {
     setMenuOpen((open) => !open);
   };
 
-  const handleSignOut = async () => {
+  // Open the confirmation dialog instead of signing out immediately.
+  const requestSignOut = () => {
+    if (signingOut) return;
     closeOverlays();
+    setSignOutError("");
+    setSignOutOpen(true);
+  };
+
+  const closeSignOutDialog = () => {
+    if (signingOut) return;
+    setSignOutOpen(false);
+    setSignOutError("");
+  };
+
+  const handleSignOut = async () => {
+    if (signingOut) return;
+
+    setSigningOut(true);
+    setSignOutError("");
 
     try {
       await authClient.signOut({
         fetchOptions: {
           onSuccess: () => {
             clearJwtToken();
+            setSignOutOpen(false);
             toast.success("Signed out successfully.", globalToastOptions);
             router.push("/sign-in");
             router.refresh();
           },
           onError: () => {
-            toast.error(
-              "Could not sign you out. Please try again.",
-              globalToastOptions
-            );
+            const message = "Could not sign you out. Please try again.";
+            setSignOutError(message);
+            toast.error(message, globalToastOptions);
           },
         },
       });
     } catch {
-      toast.error(
-        "Could not sign you out. Please try again.",
-        globalToastOptions
-      );
+      const message = "Could not sign you out. Please try again.";
+      setSignOutError(message);
+      toast.error(message, globalToastOptions);
+    } finally {
+      setSigningOut(false);
     }
   };
 
@@ -487,7 +509,7 @@ const Navbar = () => {
                       role={role}
                       showLogout
                       onClose={closeOverlays}
-                      onSignOut={handleSignOut}
+                      onSignOut={requestSignOut}
                     />
                   </div>
                 )}
@@ -563,7 +585,7 @@ const Navbar = () => {
                     role={role}
                     showLogout
                     onClose={closeOverlays}
-                    onSignOut={handleSignOut}
+                    onSignOut={requestSignOut}
                   />
                 </div>
               )}
@@ -653,7 +675,7 @@ const Navbar = () => {
 
             <button
               type="button"
-              onClick={handleSignOut}
+              onClick={requestSignOut}
               className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
             >
               Logout
@@ -725,6 +747,20 @@ const Navbar = () => {
             </div>
           </aside>
         </>
+      )}
+
+      {signOutOpen && (
+        <ConfirmDialog
+          title="Sign out of GreenBasket?"
+          description="You'll need to sign in again to access your dashboard, orders, and saved items. Your cart stays saved to your account."
+          icon={<NavIcon name="logout" className="h-5 w-5" />}
+          confirmLabel="Yes, Sign Out"
+          busyLabel="Signing Out..."
+          busy={signingOut}
+          error={signOutError}
+          onConfirm={handleSignOut}
+          onClose={closeSignOutDialog}
+        />
       )}
     </header>
   );

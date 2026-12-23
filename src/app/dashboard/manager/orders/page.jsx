@@ -17,6 +17,7 @@ import {
 import {
   BagIcon,
   BanIcon,
+  CheckCircleIcon,
   ChevronDownIcon,
   InfoIcon,
   SpinnerIcon,
@@ -82,10 +83,13 @@ const ManageOrdersContent = () => {
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
   const [pendingStatus, setPendingStatus] = useState("");
 
-  // Cancelling is final, so it asks for confirmation first
+  // Cancelling and delivering are both final, so they ask for confirmation first
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState("");
+  const [deliverTarget, setDeliverTarget] = useState(null);
+  const [delivering, setDelivering] = useState(false);
+  const [deliverError, setDeliverError] = useState("");
 
   // Load every order that contains items from this manager's store
   useEffect(() => {
@@ -199,7 +203,7 @@ const ManageOrdersContent = () => {
   };
 
   const handleStatusChange = (order, nextStatus) => {
-    if (updatingOrderId || cancelling) return;
+    if (updatingOrderId || cancelling || delivering) return;
 
     const currentStatus = order.status || "Pending";
     if (nextStatus === currentStatus) return;
@@ -212,6 +216,12 @@ const ManageOrdersContent = () => {
     if (nextStatus === "Cancelled") {
       setCancelError("");
       setCancelTarget(order);
+      return;
+    }
+
+    if (nextStatus === "Delivered") {
+      setDeliverError("");
+      setDeliverTarget(order);
       return;
     }
 
@@ -241,15 +251,40 @@ const ManageOrdersContent = () => {
     setCancelling(false);
   };
 
-  // The select shows the pending choice while saving (or while the cancel dialog is open)
+  const closeDeliverDialog = () => {
+    if (delivering) return;
+    setDeliverTarget(null);
+    setDeliverError("");
+  };
+
+  const handleConfirmDeliver = async () => {
+    if (!deliverTarget || delivering || updatingOrderId) return;
+
+    setDelivering(true);
+    setDeliverError("");
+
+    const result = await updateOrderStatus(deliverTarget, "Delivered");
+
+    if (result.ok) {
+      setDeliverTarget(null);
+    } else {
+      setDeliverError(result.message);
+    }
+
+    setDelivering(false);
+  };
+
+  // The select shows the pending choice while saving (or while a confirm dialog is open)
   const getDisplayStatus = (order) => {
     if (updatingOrderId === order._id) return pendingStatus;
     if (cancelTarget && cancelTarget._id === order._id) return "Cancelled";
+    if (deliverTarget && deliverTarget._id === order._id) return "Delivered";
     return order.status || "Pending";
   };
 
   const hasOrders = orders.length > 0;
-  const lockAllSelects = Boolean(updatingOrderId) || cancelling;
+  const lockAllSelects =
+    Boolean(updatingOrderId) || cancelling || delivering;
 
   // Counts always come from the orders returned by the API
   const counts = orders.reduce(
@@ -564,6 +599,31 @@ const ManageOrdersContent = () => {
           error={cancelError}
           onConfirm={handleConfirmCancel}
           onClose={closeCancelDialog}
+        />
+      )}
+
+      {deliverTarget && (
+        <ConfirmDialog
+          title="Mark this order as delivered?"
+          description={
+            <>
+              Order{" "}
+              <span className="font-bold text-slate-900">
+                {formatOrderNumber(deliverTarget.orderNumber)}
+              </span>{" "}
+              ({formatCurrency(deliverTarget.totalAmount)}) will be marked as
+              delivered. Delivered orders are final and can no longer be
+              changed.
+            </>
+          }
+          icon={<CheckCircleIcon className="h-5 w-5" />}
+          tone="primary"
+          confirmLabel="Yes, Mark Delivered"
+          busyLabel="Saving..."
+          busy={delivering}
+          error={deliverError}
+          onConfirm={handleConfirmDeliver}
+          onClose={closeDeliverDialog}
         />
       )}
 

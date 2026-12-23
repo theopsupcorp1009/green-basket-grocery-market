@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { formatCurrency } from "@/lib/format";
@@ -104,6 +105,7 @@ const WishlistPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [itemToRemove, setItemToRemove] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -178,9 +180,13 @@ const WishlistPage = () => {
     toast.success(`${product.name} moved to cart.`);
   };
 
-  const handleRemove = (id, name) => {
-    toggleWishlist(id);
-    toast.success(`${name} removed from wishlist.`);
+  const closeRemoveDialog = () => setItemToRemove(null);
+
+  const handleConfirmRemove = () => {
+    if (!itemToRemove) return;
+    toggleWishlist(itemToRemove.id);
+    toast.success(`${itemToRemove.name} removed from wishlist.`);
+    setItemToRemove(null);
   };
 
   const hasSavedItems = wishlistIds.length > 0;
@@ -310,7 +316,12 @@ const WishlistPage = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleRemove(id, "Unavailable product")}
+                        onClick={() =>
+                          setItemToRemove({
+                            id,
+                            name: "Unavailable product",
+                          })
+                        }
                         aria-label="Remove unavailable product from wishlist"
                         title="Remove from wishlist"
                         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100 hover:text-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
@@ -430,7 +441,9 @@ const WishlistPage = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleRemove(id, product.name)}
+                      onClick={() =>
+                        setItemToRemove({ id, name: product.name })
+                      }
                       aria-label={`Remove ${product.name} from wishlist`}
                       title="Remove from wishlist"
                       className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100 hover:text-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
@@ -443,6 +456,17 @@ const WishlistPage = () => {
             );
           })}
         </div>
+      )}
+
+      {itemToRemove && (
+        <ConfirmDialog
+          title={`Remove "${itemToRemove.name}" from your wishlist?`}
+          description="This product will be removed from your saved wishlist. You can save it again from the shop anytime."
+          icon={<TrashIcon className="h-5 w-5" />}
+          confirmLabel="Yes, Remove Item"
+          onConfirm={handleConfirmRemove}
+          onClose={closeRemoveDialog}
+        />
       )}
 
       <ToastContainer position="top-center" autoClose={1000} />

@@ -77,6 +77,8 @@ const AdminStoresPage = () => {
 
   // Row actions
   const [togglingStoreId, setTogglingStoreId] = useState(null);
+  const [storeToDeactivate, setStoreToDeactivate] = useState(null);
+  const [toggleError, setToggleError] = useState("");
   const [storeToDelete, setStoreToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -268,6 +270,7 @@ const AdminStoresPage = () => {
     }
 
     setTogglingStoreId(store.storeId);
+    setToggleError("");
 
     try {
       const response = await apiFetch(
@@ -281,10 +284,11 @@ const AdminStoresPage = () => {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok || !data?.store) {
-        toast.error(
+        const message =
           data?.message ||
-            `Could not update store ${store.storeName}. Please try again.`
-        );
+          `Could not update store ${store.storeName}. Please try again.`;
+        setToggleError(message);
+        toast.error(message);
         return;
       }
 
@@ -297,6 +301,7 @@ const AdminStoresPage = () => {
           )
         )
       );
+      setStoreToDeactivate(null);
       toast.success(
         data.message ||
           `Store "${updatedStore.storeName}" is now ${
@@ -304,10 +309,24 @@ const AdminStoresPage = () => {
           }.`
       );
     } catch {
-      toast.error("Could not reach the server. Please try again.");
+      const message = "Could not reach the server. Please try again.";
+      setToggleError(message);
+      toast.error(message);
     } finally {
       setTogglingStoreId(null);
     }
+  };
+
+  const openDeactivateDialog = (store) => {
+    if (togglingStoreId || deleting || saving) return;
+    setToggleError("");
+    setStoreToDeactivate(store);
+  };
+
+  const closeDeactivateDialog = () => {
+    if (togglingStoreId) return;
+    setStoreToDeactivate(null);
+    setToggleError("");
   };
 
   const openDeleteDialog = (store) => {
@@ -647,7 +666,11 @@ const AdminStoresPage = () => {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleToggleActive(store)}
+                            onClick={() =>
+                              isActive
+                                ? openDeactivateDialog(store)
+                                : handleToggleActive(store)
+                            }
                             disabled={rowBusy}
                             aria-label={`${
                               isActive ? "Deactivate" : "Activate"
@@ -694,6 +717,20 @@ const AdminStoresPage = () => {
             be deleted when no managers, products or orders belong to it.
           </p>
         </section>
+      )}
+
+      {storeToDeactivate && (
+        <ConfirmDialog
+          title={`Deactivate store "${storeToDeactivate.storeName}"?`}
+          description="Its products will be hidden from the storefront and customers won't be able to place new orders for them. Managers, products, and past orders are kept, and you can reactivate the store anytime."
+          icon={<StoreIcon className="h-5 w-5" />}
+          confirmLabel="Yes, Deactivate Store"
+          busyLabel="Deactivating..."
+          busy={togglingStoreId === storeToDeactivate.storeId}
+          error={toggleError}
+          onConfirm={() => handleToggleActive(storeToDeactivate)}
+          onClose={closeDeactivateDialog}
+        />
       )}
 
       {storeToDelete && (

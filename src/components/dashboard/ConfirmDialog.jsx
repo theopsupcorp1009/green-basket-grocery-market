@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 import { SpinnerIcon, TrashIcon } from "@/components/dashboard/icons";
 
-// Accessible confirmation dialog used before deleting a product or a coupon.
+// Accessible confirmation dialog used before destructive or irreversible
+// actions (delete, deactivate, cancel, sign out, save changes, remove, ...).
 // Render it conditionally: {itemToDelete && <ConfirmDialog ... />}
 const ConfirmDialog = ({
   title,
@@ -13,9 +14,11 @@ const ConfirmDialog = ({
   busy = false,
   error = "",
   icon,
+  tone = "danger",
   onConfirm,
   onClose,
 }) => {
+  const isPrimary = tone === "primary";
   // Close with Escape unless a request is already running
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -28,7 +31,7 @@ const ConfirmDialog = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
       onClick={(event) => {
         if (event.target === event.currentTarget && !busy) onClose();
       }}
@@ -40,7 +43,13 @@ const ConfirmDialog = ({
         aria-describedby="confirm-dialog-description"
         className="w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xl"
       >
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+        <span
+          className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
+            isPrimary
+              ? "bg-emerald-50 text-emerald-600"
+              : "bg-rose-50 text-rose-600"
+          }`}
+        >
           {icon || <TrashIcon className="h-5 w-5" />}
         </span>
         <h2
@@ -78,7 +87,11 @@ const ConfirmDialog = ({
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-rose-600/20 transition-colors hover:bg-rose-700 disabled:cursor-not-allowed disabled:bg-rose-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+            className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white transition-colors disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+              isPrimary
+                ? "bg-emerald-600 shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 disabled:bg-emerald-300 focus-visible:ring-emerald-500"
+                : "bg-rose-600 shadow-sm shadow-rose-600/20 hover:bg-rose-700 disabled:bg-rose-300 focus-visible:ring-rose-500"
+            }`}
           >
             {busy ? (
               <>
