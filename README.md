@@ -9,14 +9,21 @@ A smart grocery marketplace and delivery platform built with **Next.js**, **Reac
 
 ---
 
+## 🎯 Purpose
+
+Shopping for groceries by hand takes time, and small stores struggle to track products, stock, and orders. GreenBasket puts both sides on one platform: customers order from local stores for home delivery, and stores manage their daily operations online.
+
+---
+
 ## ✨ Features
 
 ### Storefront
 - **Home page** with a three-slide hero carousel, category strip, featured products, special offers on discounted items, featured stores, a "How It Works" guide, and a "Why Choose GreenBasket" section, all with Motion animations
 - **Shop page** with search (product, store, or category), category filter, in-stock filter, sorting (discount, price low to high, price high to low), and **pagination** (8 products per page)
 - **Product details** page (sign-in required) showing image, category, description, unit, regular and discounted price, stock, and store info
-- **Cart** with a live count in the navbar, quantity controls, remove buttons, and a summary, saved in the browser
-- **Wishlist** to save favorite products and move them to the cart
+- **Cart** with a live count in the navbar, quantity controls (limited by stock), remove buttons, and a summary, saved to your account in MongoDB so it follows you across devices
+- **Wishlist** to save favorite products and move them to the cart, also saved to your account
+- Guests who try to use the cart or wishlist are sent to sign in and then returned to the same page
 - Empty states for no products, empty cart, no orders, no search results, and no transactions
 
 ### Customer
@@ -47,6 +54,7 @@ A smart grocery marketplace and delivery platform built with **Next.js**, **Reac
 - Quick prompts, a typing indicator, error messages with a retry button, and rate limit handling
 
 ### Platform
+- **Confirmation dialogs** before sensitive actions such as signing out, removing items, saving profile changes, reassigning a manager's store, deactivating a store, pausing a coupon, and cancelling or delivering an order
 - **Authentication** with [better-auth](https://www.better-auth.com/) and the MongoDB adapter: email and password plus Google sign-in
 - Registration with role choice (Customer or Store Manager), password validation (6+ characters, uppercase and lowercase), and no public admin sign-up
 - Forgot and reset password flow
@@ -72,6 +80,13 @@ A smart grocery marketplace and delivery platform built with **Next.js**, **Reac
 | Payments         | SSLCommerz (processed by the server)                     |
 | Backend API      | [GreenBasket Server](https://github.com/theopsupcorp1009/green-basket-server) (Express + MongoDB) |
 | Deployment       | Vercel                                                   |
+
+### Highlights
+
+- **Authentication and role-based authorization:** better-auth sessions with JWT-protected API routes
+- **Advanced search and filtering:** text search, category, stock filter, and sorting
+- **Dashboard analytics:** MongoDB aggregation pipelines
+- **Pagination:** 8 products per page on the Shop page
 
 ### npm packages used
 
@@ -126,7 +141,7 @@ green-basket/
 
 ### Prerequisites
 
-- Node.js 18.18+ (recommended: latest LTS)
+- Node.js 20.19+ (recommended: latest LTS)
 - npm (or yarn / pnpm / bun)
 - A MongoDB database
 - Google OAuth credentials (optional)
@@ -216,7 +231,7 @@ Admin accounts cannot be created through public registration. Sign-up only allow
 2. **Sign up** as a **Customer** to buy, or as a **Store Manager** to sell. You can also continue with Google.
 3. Open a product and add it to your **cart**. The navbar count updates instantly.
 4. Go to **Checkout**, fill in the delivery details, optionally apply a coupon, and choose **SSLCommerz** or **Cash on Delivery**.
-5. Track the order under **My Orders**. Cancel it while it is still pending.
+5. Track the order under **My Orders**. Cancel it while it is still pending and unpaid.
 6. As a manager, add products under **Add Product** and move incoming orders through the delivery stages.
 7. As an admin, monitor users, stores, orders, coupons, and transactions from the dashboard.
 8. Click **Ask GreenBasket** on any page to get help with meals, weekly lists, and product alternatives.
@@ -244,20 +259,14 @@ Protected calls send a short-lived JWT from `/api/auth/token` in the `Authorizat
 |-----------|------------------------------------------------------------------------------|
 | Storefront | `GET /products`                                                             |
 | Customer  | `GET /api/customers/overview`, `GET /api/customers/orders`, `PATCH /api/customers/orders/:id/cancel` |
+| Cart      | `GET/DELETE /api/cart`, `POST /api/cart/items`, `PATCH/DELETE /api/cart/items/:productId` |
+| Wishlist  | `GET /api/wishlist`, `POST /api/wishlist/items`, `DELETE /api/wishlist/items/:productId` |
 | Checkout  | `POST /api/coupons/validate`, `POST /api/payments/initiate`, `POST /api/payments/reconcile` |
 | Manager   | `GET /api/manager/overview`, `GET /api/manager/products`, `GET /api/manager/orders`, `PATCH /api/manager/orders/:id/status`, `POST/PUT/DELETE /api/products` |
 | Admin     | `/api/admin/*` for overview, managers, users, stores, products, orders, coupons, transactions |
 | Uploads   | `POST /api/uploads/image`                                                    |
 
 Full API documentation lives in the [server README](https://github.com/theopsupcorp1009/green-basket-server#readme).
-
----
-
-## ⚠️ Notes
-
-- Cart and wishlist are stored in the browser's `localStorage`, so they are per device.
-- No email provider is connected. The password reset link is written to the server log instead of being emailed.
-- Prices and payments use USD. Orders under $35 pay a $2.99 delivery fee, and larger orders ship free.
 
 ---
 
@@ -276,24 +285,6 @@ To deploy your own copy:
 
 ---
 
-## 🤝 Contributing
-
-Contributions, issues, and feature requests are welcome!
-
-1. Fork the project
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-This project is open source. Add your preferred license (e.g., MIT) here.
-
----
-
 ## 🙏 Acknowledgments
 
 - Built with [Next.js](https://nextjs.org/) and [create-next-app](https://nextjs.org/docs/app/api-reference/cli/create-next-app)
@@ -301,9 +292,3 @@ This project is open source. Add your preferred license (e.g., MIT) here.
 - AI assistant powered by [Google Gemini](https://ai.google.dev/)
 - Payments by [SSLCommerz](https://www.sslcommerz.com/)
 - Hosted on [Vercel](https://vercel.com/)
-
----
-
-## 📝 Project Summary
-
-**GreenBasket** is a full-stack grocery marketplace split into two projects: a Next.js frontend and an Express and MongoDB backend. Customers shop across multiple stores, pay online or on delivery, and follow each order to the door, while store managers handle their own inventory and orders and admins monitor the whole platform with live statistics and charts. The frontend uses the App Router with React 19 and the React Compiler, authenticates users with better-auth (email and password plus Google), and sends short-lived JWTs to an API that re-checks roles and ownership on every call. Payments are confirmed only after server-side validation with SSLCommerz, and a Gemini-powered assistant uses the live catalog to suggest products, alternatives, and meal plans. The project demonstrates practical experience with role-based access control, payment gateway integration, MongoDB aggregation for analytics, AI integration, and deploying separate frontend and backend services on Vercel.
