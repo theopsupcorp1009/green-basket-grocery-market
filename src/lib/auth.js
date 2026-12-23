@@ -20,13 +20,20 @@ const findAccountForSession = async (userId) => {
   return db.collection("user").findOne({ _id: id });
 };
 
+// The browser talks to Better Auth from the site origin (BETTER_AUTH_URL).
+// CLIENT_URL is kept as an optional extra alias for deployments that set it.
+const trustedOrigins = [
+  process.env.BETTER_AUTH_URL,
+  process.env.CLIENT_URL,
+]
+  .map((origin) => String(origin || "").trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
 export const auth = betterAuth({
   database: mongodbAdapter(db, {
     client,
   }),
-  trustedOrigins: [
-    process.env.CLIENT_URL,
-  ],
+  trustedOrigins,
   emailAndPassword: {
     enabled: true,
     // No email provider is wired up for this project yet, so the reset link is
