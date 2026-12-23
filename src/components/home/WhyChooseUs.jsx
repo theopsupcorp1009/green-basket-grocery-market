@@ -1,4 +1,26 @@
+"use client";
+
 import Link from "next/link";
+import { motion } from "motion/react";
+
+const MotionLink = motion.create(Link);
+
+const featureContainerVariants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.08, delayChildren: 0.1 },
+  },
+};
+
+const featureCardVariants = {
+  hidden: { opacity: 0, y: 16 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.4, ease: "easeOut" },
+  },
+};
 
 const features = [
   {
@@ -112,7 +134,13 @@ const WhyChooseUs = () => {
     <section className="w-full px-4 pb-6 sm:px-6 lg:px-8">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Why Choose GreenBasket */}
-        <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8 lg:col-span-2">
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+          className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8 lg:col-span-2"
+        >
           <p className="text-xs font-bold uppercase tracking-wider text-emerald-600">
             Platform Promise
           </p>
@@ -120,10 +148,21 @@ const WhyChooseUs = () => {
             Why Choose GreenBasket?
           </h2>
 
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <motion.div
+            variants={featureContainerVariants}
+            initial="hidden"
+            whileInView="show"
+            viewport={{ once: true, amount: 0.2 }}
+            className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2"
+          >
             {features.map((feature) => (
-              <div
+              <motion.div
                 key={feature.title}
+                variants={featureCardVariants}
+                whileHover={{
+                  y: -4,
+                  transition: { duration: 0.2, ease: "easeOut" },
+                }}
                 className={`rounded-2xl border p-5 ${feature.cardClass}`}
               >
                 <span
@@ -137,13 +176,19 @@ const WhyChooseUs = () => {
                 <p className="mt-1 text-sm leading-relaxed text-slate-600">
                   {feature.description}
                 </p>
-              </div>
+              </motion.div>
             ))}
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
 
         {/* How GreenBasket Works */}
-        <div className="flex flex-col rounded-3xl bg-gradient-to-br from-emerald-800 to-emerald-900 p-6 text-white shadow-lg shadow-emerald-900/10 sm:p-8">
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.5, delay: 0.1, ease: "easeOut" }}
+          className="flex flex-col rounded-3xl bg-gradient-to-br from-emerald-800 to-emerald-900 p-6 text-white shadow-lg shadow-emerald-900/10 sm:p-8"
+        >
           <p className="text-xs font-bold uppercase tracking-wider text-emerald-200">
             Simple Workflow
           </p>
@@ -167,15 +212,20 @@ const WhyChooseUs = () => {
             ))}
           </div>
 
-          <Link
-            href="/register"
+          <motion.div
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.97 }}
+            transition={{ type: "spring", stiffness: 400, damping: 25 }}
             className="mt-auto pt-8"
           >
-            <span className="block w-full rounded-lg bg-white px-4 py-2.5 text-center text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-50 sm:text-sm">
+            <MotionLink
+              href="/register"
+              className="block w-full rounded-lg bg-white px-4 py-2.5 text-center text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-50 sm:text-sm"
+            >
               Create Free Account
-            </span>
-          </Link>
-        </div>
+            </MotionLink>
+          </motion.div>
+        </motion.div>
       </div>
     </section>
   );

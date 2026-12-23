@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { motion } from "motion/react";
 import { toast } from "react-toastify";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { isImgBBImage } from "@/lib/upload";
 
+const MotionLink = motion.create(Link);
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const FALLBACK_IMAGE =
   "https://placehold.co/600x450/ECFDF5/059669?text=Fresh+Item";
@@ -120,7 +122,13 @@ const Specialoffers = () => {
 
   return (
     <section className="w-full px-4 pb-6 sm:px-6 lg:px-8">
-      <div className="rounded-3xl bg-slate-900 p-5 sm:p-8 lg:p-10">
+      <motion.div
+        initial={{ opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.12 }}
+        transition={{ duration: 0.5, ease: "easeOut" }}
+        className="rounded-3xl bg-slate-900 p-5 sm:p-8 lg:p-10"
+      >
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -145,13 +153,16 @@ const Specialoffers = () => {
             </h2>
           </div>
 
-          <Link
+          <MotionLink
             href="/shop"
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
+            transition={{ type: "spring", stiffness: 400, damping: 25 }}
             className="inline-flex w-fit items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-600"
           >
             View All Deals
             <ArrowRightIcon />
-          </Link>
+          </MotionLink>
         </div>
 
         {/* Loading Skeleton */}
@@ -174,7 +185,7 @@ const Specialoffers = () => {
           </div>
         ) : (
           <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {offers.map((product) => {
+            {offers.map((product, index) => {
               const productId = String(product._id || product.id);
               const price = Number(product.price) || 0;
               const discountPrice = Number(product.discountPrice) || 0;
@@ -209,15 +220,27 @@ const Specialoffers = () => {
               };
 
               return (
-                <article
+                <motion.article
                   key={productId}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{
+                    duration: 0.4,
+                    delay: index * 0.06,
+                    ease: "easeOut",
+                  }}
+                  whileHover={{
+                    y: -6,
+                    transition: { duration: 0.2, ease: "easeOut" },
+                  }}
                   className="group flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm transition-shadow hover:shadow-lg"
                 >
                   {/* Image */}
                   <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
                     <Link
                       href={`/shop/${productId}`}
-                      className="block h-full w-full"
+                      className="relative block h-full w-full"
                     >
                       <Image
                         src={product.image || FALLBACK_IMAGE}
@@ -240,9 +263,11 @@ const Specialoffers = () => {
                         <span className="rounded-full bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
                           -{discount}%
                         </span>
-                        <button
+                        <motion.button
                           type="button"
                           onClick={handleToggleWishlist}
+                          whileHover={{ scale: 1.1 }}
+                          whileTap={{ scale: 0.88 }}
                           aria-label={
                             wishlisted
                               ? `Remove ${product.name} from wishlist`
@@ -256,7 +281,7 @@ const Specialoffers = () => {
                           }`}
                         >
                           <HeartIcon filled={wishlisted} />
-                        </button>
+                        </motion.button>
                       </div>
                     </div>
                   </div>
@@ -313,10 +338,12 @@ const Specialoffers = () => {
                       </Link>
                     </div>
 
-                    <button
+                    <motion.button
                       type="button"
                       onClick={handleAddToCart}
                       disabled={inCart}
+                      whileHover={inCart ? undefined : { scale: 1.02 }}
+                      whileTap={inCart ? undefined : { scale: 0.97 }}
                       title={
                         inCart
                           ? "Already in your cart. Adjust the quantity from the cart page."
@@ -330,14 +357,14 @@ const Specialoffers = () => {
                     >
                       {inCart ? <CheckIcon /> : <CartIcon />}
                       {inCart ? "Added to Cart" : "Add to Cart"}
-                    </button>
+                    </motion.button>
                   </div>
-                </article>
+                </motion.article>
               );
             })}
           </div>
         )}
-      </div>
+      </motion.div>
     </section>
   );
 };

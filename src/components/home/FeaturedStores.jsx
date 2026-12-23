@@ -1,3 +1,24 @@
+"use client";
+
+import { motion } from "motion/react";
+
+const listVariants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.09, delayChildren: 0.05 },
+  },
+};
+
+const cardVariants = {
+  hidden: { opacity: 0, y: 20 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.4, ease: "easeOut" },
+  },
+};
+
 const stores = [
   {
     name: "Valley Organics",
@@ -70,19 +91,36 @@ const stores = [
 const FeaturedStores = () => {
   return (
     <section className="w-full px-4 pb-6 sm:px-6 lg:px-8">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.4 }}
+        transition={{ duration: 0.45, ease: "easeOut" }}
+        className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"
+      >
         <h2 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">
           Featured Local Stores
         </h2>
         <p className="text-xs font-medium text-slate-500 sm:text-sm">
           Verified Marketplace Partners
         </p>
-      </div>
+      </motion.div>
 
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <motion.div
+        variants={listVariants}
+        initial="hidden"
+        whileInView="show"
+        viewport={{ once: true, amount: 0.15 }}
+        className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+      >
         {stores.map((store) => (
-          <article
+          <motion.article
             key={store.name}
+            variants={cardVariants}
+            whileHover={{
+              y: -4,
+              transition: { duration: 0.2, ease: "easeOut" },
+            }}
             className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-shadow hover:shadow-md"
           >
             <span
@@ -111,9 +149,9 @@ const FeaturedStores = () => {
                 {store.delivery}
               </span>
             </div>
-          </article>
+          </motion.article>
         ))}
-      </div>
+      </motion.div>
     </section>
   );
 };

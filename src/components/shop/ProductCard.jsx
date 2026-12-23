@@ -1,9 +1,14 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { motion, useReducedMotion } from "motion/react";
 import { toast } from "react-toastify";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { isImgBBImage } from "@/lib/upload";
+
+const MotionLink = motion.create(Link);
 
 const FALLBACK_IMAGE =
   "https://placehold.co/400x300/ECFDF5/059669?text=Fresh+Item";
@@ -49,9 +54,10 @@ const CheckIcon = () => (
   </svg>
 );
 
-const ProductCard = ({ product }) => {
+const ProductCard = ({ product, index = 0 }) => {
   const { addToCart, cartItems } = useCart();
   const { toggleWishlist, isWishlisted } = useWishlist();
+  const shouldReduceMotion = useReducedMotion();
   const productId = product._id || product.id;
   const inCart = cartItems.some((item) => String(item._id) === String(productId));
   const wishlisted = isWishlisted(productId);
@@ -67,6 +73,7 @@ const ProductCard = ({ product }) => {
   const stock = Number(product.stock) || 0;
   const inStock = stock > 0;
   const lowStock = inStock && stock <= 5;
+  const canAnimateButton = inStock && !inCart && !shouldReduceMotion;
 
   const handleAddToCart = () => {
     if (!inStock) {
@@ -96,10 +103,28 @@ const ProductCard = ({ product }) => {
   };
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+    <motion.article
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{
+        duration: 0.4,
+        delay: Math.min(index, 7) * 0.05,
+        ease: "easeOut",
+      }}
+      whileHover={
+        shouldReduceMotion
+          ? undefined
+          : { y: -6, transition: { duration: 0.2, ease: "easeOut" } }
+      }
+      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-shadow duration-300 hover:shadow-lg"
+    >
       {/* Image */}
       <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
-        <Link href={`/shop/${productId}`} className="block h-full w-full">
+        <Link
+          href={`/shop/${productId}`}
+          className="relative block h-full w-full"
+        >
           <Image
             src={product.image || FALLBACK_IMAGE}
             alt={product.name}
@@ -121,9 +146,11 @@ const ProductCard = ({ product }) => {
                 -{discountPercent}%
               </span>
             )}
-            <button
+            <motion.button
               type="button"
               onClick={handleToggleWishlist}
+              whileHover={shouldReduceMotion ? undefined : { scale: 1.1 }}
+              whileTap={shouldReduceMotion ? undefined : { scale: 0.88 }}
               aria-label={
                 wishlisted
                   ? `Remove ${product.name} from wishlist`
@@ -137,7 +164,7 @@ const ProductCard = ({ product }) => {
               }`}
             >
               <HeartIcon filled={wishlisted} />
-            </button>
+            </motion.button>
           </div>
         </div>
       </div>
@@ -198,18 +225,21 @@ const ProductCard = ({ product }) => {
             )}
           </div>
 
-          <Link
+          <MotionLink
             href={`/shop/${productId}`}
+            whileHover={shouldReduceMotion ? undefined : { x: 2 }}
             className="shrink-0 text-xs font-semibold text-emerald-700 transition-colors hover:text-emerald-800"
           >
             View Details
-          </Link>
+          </MotionLink>
         </div>
 
-        <button
+        <motion.button
           type="button"
           onClick={handleAddToCart}
           disabled={!inStock || inCart}
+          whileHover={canAnimateButton ? { scale: 1.02 } : undefined}
+          whileTap={canAnimateButton ? { scale: 0.97 } : undefined}
           title={
             inCart && inStock
               ? "Already in your cart. Adjust the quantity from the cart page."
@@ -225,9 +255,9 @@ const ProductCard = ({ product }) => {
         >
           {inCart && inStock ? <CheckIcon /> : <CartIcon />}
           {!inStock ? "Out of Stock" : inCart ? "Added to Cart" : "Add to Cart"}
-        </button>
+        </motion.button>
       </div>
-    </article>
+    </motion.article>
   );
 };
 

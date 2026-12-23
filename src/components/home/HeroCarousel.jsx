@@ -2,6 +2,27 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { motion } from "motion/react";
+
+const MotionLink = motion.create(Link);
+
+// Hero copy animates in one line at a time whenever a slide becomes active
+const heroContentVariants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.09, delayChildren: 0.1 },
+  },
+};
+
+const heroItemVariants = {
+  hidden: { opacity: 0, y: 18 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.45, ease: "easeOut" },
+  },
+};
 
 const slides = [
   {
@@ -61,7 +82,12 @@ const HeroCarousel = () => {
   }, []);
 
   return (
-    <section className="w-full px-4 py-6 sm:px-6 lg:px-8">
+    <motion.section
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, ease: "easeOut" }}
+      className="w-full px-4 py-6 sm:px-6 lg:px-8"
+    >
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
         {/* Hero Slider */}
         <div className="relative min-h-[340px] overflow-hidden rounded-3xl shadow-md md:col-span-2 sm:min-h-[420px] lg:min-h-[525px]">
@@ -82,27 +108,47 @@ const HeroCarousel = () => {
                 {/* Dark Overlay */}
                 <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/55 to-slate-900/15" />
 
-                <div className="relative max-w-xl text-white">
-                  <span className="inline-block rounded-full bg-emerald-500 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white">
-                    {slide.badge}
-                  </span>
-
-                  <h1 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
-                    {slide.title}
-                  </h1>
-
-                  <p className="mt-3 max-w-md text-sm text-slate-200 sm:text-base">
-                    {slide.description}
-                  </p>
-
-                  <Link
-                    href={slide.href}
-                    className="mt-6 inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-600/25 transition-colors hover:bg-emerald-600"
+                <motion.div
+                  className="relative max-w-xl text-white"
+                  variants={heroContentVariants}
+                  initial="hidden"
+                  animate={isActive ? "show" : "hidden"}
+                >
+                  <motion.span
+                    variants={heroItemVariants}
+                    className="inline-block rounded-full bg-emerald-500 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white"
                   >
-                    {slide.buttonText}
-                    <ArrowRightIcon />
-                  </Link>
-                </div>
+                    {slide.badge}
+                  </motion.span>
+
+                  <motion.h1
+                    variants={heroItemVariants}
+                    className="mt-4 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl"
+                  >
+                    {slide.title}
+                  </motion.h1>
+
+                  <motion.p
+                    variants={heroItemVariants}
+                    className="mt-3 max-w-md text-sm text-slate-200 sm:text-base"
+                  >
+                    {slide.description}
+                  </motion.p>
+
+                  <motion.div variants={heroItemVariants} className="mt-6">
+                    <MotionLink
+                      href={slide.href}
+                      tabIndex={isActive ? 0 : -1}
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.97 }}
+                      transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                      className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-600/25 transition-colors hover:bg-emerald-600"
+                    >
+                      {slide.buttonText}
+                      <ArrowRightIcon />
+                    </MotionLink>
+                  </motion.div>
+                </motion.div>
               </div>
             );
           })}
@@ -111,7 +157,13 @@ const HeroCarousel = () => {
         {/* Promo Cards */}
         <div className="grid grid-cols-1 gap-5 md:col-span-2 md:grid-cols-2 lg:col-span-1 lg:grid-cols-1">
           {/* Flash Savings */}
-          <div className="flex flex-col items-start justify-center rounded-3xl bg-gradient-to-br from-emerald-800 to-emerald-900 p-6 text-white shadow-lg shadow-emerald-900/10 sm:p-8">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            whileHover={{ y: -4, transition: { duration: 0.2, ease: "easeOut" } }}
+            transition={{ duration: 0.45, delay: 0.12, ease: "easeOut" }}
+            className="flex flex-col items-start justify-center rounded-3xl bg-gradient-to-br from-emerald-800 to-emerald-900 p-6 text-white shadow-lg shadow-emerald-900/10 sm:p-8"
+          >
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700/70 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
               <svg
                 className="h-3 w-3 text-amber-300"
@@ -134,17 +186,26 @@ const HeroCarousel = () => {
               at checkout.
             </p>
 
-            <Link
+            <MotionLink
               href="/shop"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              transition={{ type: "spring", stiffness: 400, damping: 25 }}
               className="mt-5 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-bold text-emerald-700 transition-colors hover:bg-emerald-50"
             >
               Shop Deals
               <ArrowRightIcon />
-            </Link>
-          </div>
+            </MotionLink>
+          </motion.div>
 
           {/* Express Dispatch */}
-          <div className="flex flex-col items-start justify-center rounded-3xl border border-amber-200 bg-amber-50 p-6 shadow-sm sm:p-8">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            whileHover={{ y: -4, transition: { duration: 0.2, ease: "easeOut" } }}
+            transition={{ duration: 0.45, delay: 0.2, ease: "easeOut" }}
+            className="flex flex-col items-start justify-center rounded-3xl border border-amber-200 bg-amber-50 p-6 shadow-sm sm:p-8"
+          >
             <div className="flex w-full flex-wrap items-center justify-between gap-2">
               <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-700">
                 Express Dispatch
@@ -166,16 +227,19 @@ const HeroCarousel = () => {
               Packed fresh by verified local store managers.
             </p>
 
-            <Link
+            <MotionLink
               href="/shop"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              transition={{ type: "spring", stiffness: 400, damping: 25 }}
               className="mt-5 inline-flex items-center rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-emerald-700"
             >
               Explore Marketplace
-            </Link>
-          </div>
+            </MotionLink>
+          </motion.div>
         </div>
       </div>
-    </section>
+    </motion.section>
   );
 };
 

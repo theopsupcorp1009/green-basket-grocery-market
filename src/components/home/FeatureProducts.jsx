@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { motion } from "motion/react";
 import ProductCard from "@/components/shop/ProductCard";
 
+const MotionLink = motion.create(Link);
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const ArrowRightIcon = () => (
@@ -72,7 +74,13 @@ const FeatureProducts = () => {
   return (
     <section className="w-full px-4 pb-6 sm:px-6 lg:px-8">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.4 }}
+        transition={{ duration: 0.45, ease: "easeOut" }}
+        className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
+      >
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-emerald-600">
             Direct From Partner Aisles
@@ -85,14 +93,17 @@ const FeatureProducts = () => {
           </p>
         </div>
 
-        <Link
+        <MotionLink
           href="/shop"
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.97 }}
+          transition={{ type: "spring", stiffness: 400, damping: 25 }}
           className="inline-flex w-fit items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:border-emerald-400 hover:text-emerald-700"
         >
           View All Products
           <ArrowRightIcon />
-        </Link>
-      </div>
+        </MotionLink>
+      </motion.div>
 
       {/* Loading Skeleton */}
       {loading && (
@@ -121,13 +132,15 @@ const FeatureProducts = () => {
             Something went wrong
           </h3>
           <p className="mt-1 text-sm text-rose-600">{error}</p>
-          <button
+          <motion.button
             type="button"
             onClick={handleRetry}
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
             className="mt-4 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
           >
             Try Again
-          </button>
+          </motion.button>
         </div>
       )}
 
@@ -140,21 +153,24 @@ const FeatureProducts = () => {
           <p className="mt-1 text-sm text-slate-500">
             Check back soon or browse the full shop for fresh groceries.
           </p>
-          <Link
+          <MotionLink
             href="/shop"
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
+            transition={{ type: "spring", stiffness: 400, damping: 25 }}
             className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
           >
             Browse Shop
             <ArrowRightIcon />
-          </Link>
+          </MotionLink>
         </div>
       )}
 
       {/* Products Grid */}
       {!loading && !error && featuredProducts.length > 0 && (
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {featuredProducts.map((product) => (
-            <ProductCard key={product._id} product={product} />
+          {featuredProducts.map((product, index) => (
+            <ProductCard key={product._id} product={product} index={index} />
           ))}
         </div>
       )}

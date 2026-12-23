@@ -1,4 +1,26 @@
+"use client";
+
 import Link from "next/link";
+import { motion } from "motion/react";
+
+const MotionLink = motion.create(Link);
+
+const stepsContainerVariants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.09, delayChildren: 0.1 },
+  },
+};
+
+const stepVariants = {
+  hidden: { opacity: 0, y: 18 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.4, ease: "easeOut" },
+  },
+};
 
 const steps = [
   {
@@ -90,7 +112,13 @@ const steps = [
 const HowItWorks = () => {
   return (
     <section className="w-full px-4 pb-6 sm:px-6 lg:px-8">
-      <div className="rounded-3xl border border-slate-200/80 bg-white px-6 py-10 shadow-sm sm:px-8 lg:px-12">
+      <motion.div
+        initial={{ opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.15 }}
+        transition={{ duration: 0.5, ease: "easeOut" }}
+        className="rounded-3xl border border-slate-200/80 bg-white px-6 py-10 shadow-sm sm:px-8 lg:px-12"
+      >
         {/* Heading */}
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-bold uppercase tracking-wider text-emerald-600">
@@ -106,13 +134,20 @@ const HowItWorks = () => {
         </div>
 
         {/* Steps */}
-        <div className="relative mt-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+        <motion.div
+          variants={stepsContainerVariants}
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, amount: 0.25 }}
+          className="relative mt-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6"
+        >
           {/* Dashed Connector (desktop) */}
           <div className="absolute left-[12.5%] right-[12.5%] top-7 hidden border-t border-dashed border-slate-200 lg:block" />
 
           {steps.map((step) => (
-            <div
+            <motion.div
               key={step.number}
+              variants={stepVariants}
               className="relative flex flex-col items-center text-center"
             >
               <div className="relative z-10">
@@ -130,14 +165,17 @@ const HowItWorks = () => {
               <p className="mt-1 max-w-[230px] text-xs leading-relaxed text-slate-500">
                 {step.description}
               </p>
-            </div>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
 
         {/* CTA */}
         <div className="mt-9 text-center">
-          <Link
+          <MotionLink
             href="/shop"
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
+            transition={{ type: "spring", stiffness: 400, damping: 25 }}
             className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
           >
             Start Shopping
@@ -152,9 +190,9 @@ const HowItWorks = () => {
             >
               <path d="M5 12h14M13 6l6 6-6 6" />
             </svg>
-          </Link>
+          </MotionLink>
         </div>
-      </div>
+      </motion.div>
     </section>
   );
 };

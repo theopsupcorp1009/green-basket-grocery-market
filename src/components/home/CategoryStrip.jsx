@@ -1,3 +1,7 @@
+"use client";
+
+import { motion } from "motion/react";
+
 const categories = [
   "All",
   "Vegetables",
@@ -7,10 +11,30 @@ const categories = [
   "Pantry",
 ];
 
+const stripVariants = {
+  hidden: { opacity: 0, y: 12 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.4, ease: "easeOut", staggerChildren: 0.05 },
+  },
+};
+
+const pillVariants = {
+  hidden: { opacity: 0, y: 8 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.3, ease: "easeOut" } },
+};
+
 const CategoryStrip = () => {
   return (
     <section className="w-full px-4 pb-4 sm:px-6 lg:px-8">
-      <div className="flex items-center rounded-2xl border border-slate-200 bg-white px-3 py-3 shadow-sm sm:px-5">
+      <motion.div
+        variants={stripVariants}
+        initial="hidden"
+        whileInView="show"
+        viewport={{ once: true, amount: 0.3 }}
+        className="flex items-center rounded-2xl border border-slate-200 bg-white px-3 py-3 shadow-sm sm:px-5"
+      >
         {/* Aisles Label (desktop) */}
         <div className="hidden shrink-0 items-center gap-2 border-r border-slate-200 pr-4 md:flex">
           <svg
@@ -34,16 +58,19 @@ const CategoryStrip = () => {
         {/* Categories */}
         <div className="flex w-full items-center gap-3 overflow-x-auto px-1 md:pl-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {categories.map((category) => (
-            <button
+            <motion.button
               key={category}
               type="button"
+              variants={pillVariants}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.96 }}
               className="shrink-0 whitespace-nowrap rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:border-emerald-500 hover:text-emerald-700 sm:px-5 sm:py-2.5"
             >
               {category}
-            </button>
+            </motion.button>
           ))}
         </div>
-      </div>
+      </motion.div>
     </section>
   );
 };
