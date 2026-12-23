@@ -9,8 +9,7 @@ import { isValidEmail } from "@/lib/validation";
 const quickLinks = [
   { label: "Home", href: "/" },
   { label: "Shop Marketplace", href: "/shop" },
-  { label: "AI Grocery Assistant", href: "#ai-assistant" },
-  { label: "Error Page Preview", href: "/404" },
+  { label: "AI Grocery Assistant", href: "/assistant" },
 ];
 
 const supportItems = [
