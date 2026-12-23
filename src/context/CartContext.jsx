@@ -1,10 +1,16 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+import {
+  getScopedStorageKey,
+  readStoredArray,
+  writeStoredArray,
+} from "@/lib/scopedStorage";
 
 const CartContext = createContext(null);
 
-const CART_STORAGE_KEY = "greenbasket-cart";
+const LEGACY_CART_STORAGE_KEY = "greenbasket-cart";
 
 const getProductPrice = (product) => {
   const price = Number(product.price) || 0;
@@ -17,31 +23,51 @@ const getProductPrice = (product) => {
 };
 
 export const CartProvider = ({ children }) => {
+  const { data: session, isPending } = authClient.useSession();
+  const userId = session?.user?.id ? String(session.user.id) : null;
+
   const [cartItems, setCartItems] = useState([]);
   const [loaded, setLoaded] = useState(false);
+  const activeKeyRef = useRef(null);
 
-  // Load saved cart from localStorage once on the client
+  // Load the cart for the current account (or guest), and merge any guest cart
+  // into the signed-in account once so items added before login are not lost.
   useEffect(() => {
-    try {
-      const savedCart = localStorage.getItem(CART_STORAGE_KEY);
-      if (savedCart) {
-        const parsedCart = JSON.parse(savedCart);
-        if (Array.isArray(parsedCart)) {
-          // One-time hydration from localStorage after mount (avoids SSR mismatch)
-          // eslint-disable-next-line react-hooks/set-state-in-effect
-          setCartItems(parsedCart);
+    if (isPending) return;
+
+    const guestKey = getScopedStorageKey("cart", null);
+    const key = getScopedStorageKey("cart", userId);
+    let nextItems = readStoredArray(key, userId ? null : LEGACY_CART_STORAGE_KEY);
+
+    if (userId) {
+      const guestItems = readStoredArray(guestKey, LEGACY_CART_STORAGE_KEY);
+
+      if (guestItems.length > 0) {
+        const existingIds = new Set(nextItems.map((item) => String(item._id)));
+        const additions = guestItems.filter(
+          (item) => !existingIds.has(String(item._id))
+        );
+
+        if (additions.length > 0) {
+          nextItems = [...nextItems, ...additions];
+          writeStoredArray(key, nextItems);
         }
-      }
-    } catch {
-      // Ignore invalid cart data
-    }
-    setLoaded(true);
-  }, []);
 
-  // Save cart whenever it changes
+        writeStoredArray(guestKey, []);
+      }
+    }
+
+    activeKeyRef.current = key;
+    // One-time hydration from localStorage after session resolves
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCartItems(nextItems);
+    setLoaded(true);
+  }, [isPending, userId]);
+
+  // Save the cart under the active account's key whenever it changes
   useEffect(() => {
-    if (!loaded) return;
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
+    if (!loaded || !activeKeyRef.current) return;
+    writeStoredArray(activeKeyRef.current, cartItems);
   }, [cartItems, loaded]);
 
   const addToCart = (product) => {
