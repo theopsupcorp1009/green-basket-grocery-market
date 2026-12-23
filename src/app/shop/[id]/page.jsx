@@ -226,7 +226,7 @@ const ProductDetails = () => {
       ? `Only ${stock} left`
       : "In Stock";
 
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
     if (!inStock) {
       toast.error(`${product.name} is out of stock.`);
       return;
@@ -239,8 +239,8 @@ const ProductDetails = () => {
       return;
     }
 
-    addToCart(product);
-    toast.success(`${product.name} added to cart.`);
+    const result = await addToCart(product);
+    if (result.ok) toast.success(`${product.name} added to cart.`);
   };
 
   return (

@@ -198,7 +198,7 @@ const Specialoffers = () => {
               );
               const wishlisted = isWishlisted(productId);
 
-              const handleAddToCart = () => {
+              const handleAddToCart = async () => {
                 if (inCart) {
                   toast.info(
                     `${product.name} is already in your cart. Adjust the quantity from the cart page.`
@@ -206,12 +206,14 @@ const Specialoffers = () => {
                   return;
                 }
 
-                addToCart(product);
-                toast.success(`${product.name} added to cart.`);
+                const result = await addToCart(product);
+                if (result.ok) toast.success(`${product.name} added to cart.`);
               };
 
-              const handleToggleWishlist = () => {
-                toggleWishlist(productId);
+              const handleToggleWishlist = async () => {
+                const result = await toggleWishlist(productId);
+                if (!result.ok) return;
+
                 toast.success(
                   wishlisted
                     ? `${product.name} removed from wishlist.`

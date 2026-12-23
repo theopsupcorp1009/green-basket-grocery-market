@@ -1,25 +1,25 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
 import { authClient } from "@/lib/auth-client";
-import {
-  getScopedStorageKey,
-  readStoredArray,
-  writeStoredArray,
-} from "@/lib/scopedStorage";
+import { apiFetch, redirectToSignIn } from "@/lib/api";
+import { globalToastOptions } from "@/lib/toast";
 
 const CartContext = createContext(null);
 
-const LEGACY_CART_STORAGE_KEY = "greenbasket-cart";
+const MAX_QUANTITY = 99;
 
-const getProductPrice = (product) => {
-  const price = Number(product.price) || 0;
-  const discountPrice =
-    product.discountPrice != null ? Number(product.discountPrice) : null;
+const failed = (message = "") => ({ ok: false, message });
 
-  return discountPrice !== null && discountPrice < price
-    ? discountPrice
-    : price;
+// Send guests to sign-in and bring them back to the page they were on.
+const goToSignIn = () => {
+  if (typeof window === "undefined") {
+    redirectToSignIn();
+    return;
+  }
+
+  redirectToSignIn(`${window.location.pathname}${window.location.search}`);
 };
 
 export const CartProvider = ({ children }) => {
@@ -27,132 +27,173 @@ export const CartProvider = ({ children }) => {
   const userId = session?.user?.id ? String(session.user.id) : null;
 
   const [cartItems, setCartItems] = useState([]);
-  const [loaded, setLoaded] = useState(false);
-  const activeKeyRef = useRef(null);
+  const [cartLoading, setCartLoading] = useState(true);
+  const operationRef = useRef(false);
+  const versionRef = useRef(0);
 
-  // Load the cart for the current account (or guest), and merge any guest cart
-  // into the signed-in account once so items added before login are not lost.
+  // Load the signed-in account's cart from the database. Guests start empty
+  // until they sign in; once they do, the account's saved cart is loaded.
   useEffect(() => {
     if (isPending) return;
 
-    const guestKey = getScopedStorageKey("cart", null);
-    const key = getScopedStorageKey("cart", userId);
-    let nextItems = readStoredArray(key, userId ? null : LEGACY_CART_STORAGE_KEY);
+    const controller = new AbortController();
 
-    if (userId) {
-      const guestItems = readStoredArray(guestKey, LEGACY_CART_STORAGE_KEY);
+    const loadCart = async () => {
+      if (!userId) {
+        versionRef.current += 1;
+        setCartItems([]);
+        setCartLoading(false);
+        return;
+      }
 
-      if (guestItems.length > 0) {
-        const existingIds = new Set(nextItems.map((item) => String(item._id)));
-        const additions = guestItems.filter(
-          (item) => !existingIds.has(String(item._id))
-        );
+      const version = versionRef.current;
+      setCartLoading(true);
 
-        if (additions.length > 0) {
-          nextItems = [...nextItems, ...additions];
-          writeStoredArray(key, nextItems);
+      try {
+        const response = await apiFetch("/api/cart", {
+          signal: controller.signal,
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(
+            data?.message || "Could not load your cart. Please try again."
+          );
         }
 
-        writeStoredArray(guestKey, []);
-      }
-    }
+        // Ignore a stale response if the cart changed while it was loading
+        if (!controller.signal.aborted && versionRef.current === version) {
+          setCartItems(Array.isArray(data.items) ? data.items : []);
+        }
+      } catch (err) {
+        if (err?.name === "AbortError") return;
 
-    activeKeyRef.current = key;
-    // One-time hydration from localStorage after session resolves
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCartItems(nextItems);
-    setLoaded(true);
+        if (!controller.signal.aborted) {
+          setCartItems([]);
+          toast.error(
+            err?.message || "Could not load your cart. Please try again.",
+            globalToastOptions
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setCartLoading(false);
+        }
+      }
+    };
+
+    loadCart();
+
+    return () => controller.abort();
   }, [isPending, userId]);
 
-  // Save the cart under the active account's key whenever it changes
-  useEffect(() => {
-    if (!loaded || !activeKeyRef.current) return;
-    writeStoredArray(activeKeyRef.current, cartItems);
-  }, [cartItems, loaded]);
+  // Every cart change is saved in the database and answers with the fresh cart
+  const requestCart = async (path, options = {}) => {
+    if (!userId) {
+      goToSignIn();
+      return failed();
+    }
 
-  const addToCart = (product) => {
-    const productId = product._id || product.id;
-    const stock = Number(product.stock) || 0;
+    if (operationRef.current) return failed();
 
-    if (stock <= 0) return;
+    operationRef.current = true;
 
-    setCartItems((prevItems) => {
-      const existingItem = prevItems.find((item) => item._id === productId);
+    try {
+      const response = await apiFetch(path, options);
+      const data = await response.json().catch(() => ({}));
 
-      // A product can only be added to the cart once. Its quantity is adjusted
-      // from the cart page, so keep the existing quantity and only refresh the
-      // latest price/stock from the product listing.
-      if (existingItem) {
-        return prevItems.map((item) =>
-          item._id === productId
-            ? {
-                ...item,
-                price: getProductPrice(product),
-                stock,
-              }
-            : item
-        );
+      if (!response.ok) {
+        const message =
+          data?.message || "Could not update your cart. Please try again.";
+        toast.error(message, globalToastOptions);
+        return failed(message);
       }
 
-      return [
-        ...prevItems,
-        {
-          _id: productId,
-          name: product.name,
-          storeName: product.storeName,
-          category: product.category,
-          unit: product.unit,
-          image: product.image,
-          price: getProductPrice(product),
-          stock,
-          quantity: 1,
-        },
-      ];
+      versionRef.current += 1;
+      setCartItems(Array.isArray(data.items) ? data.items : []);
+      return { ok: true, message: data.message || "" };
+    } catch (err) {
+      const message =
+        err?.message || "Could not reach the server. Please try again.";
+      toast.error(message, globalToastOptions);
+      return failed(message);
+    } finally {
+      operationRef.current = false;
+    }
+  };
+
+  const addToCart = async (product) => {
+    const productId = String(product?._id || product?.id || "").trim();
+
+    if (!productId || (Number(product?.stock) || 0) <= 0) return failed();
+
+    return requestCart("/api/cart/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ productId }),
     });
   };
 
-  const increaseQuantity = (productId) => {
-    setCartItems((prevItems) =>
-      prevItems.map((item) => {
-        if (item._id !== productId) return item;
+  const changeQuantity = (productId, quantity) =>
+    requestCart(`/api/cart/items/${encodeURIComponent(String(productId))}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ quantity }),
+    });
 
-        const stock = Number(item.stock);
-        const maxQuantity = Number.isFinite(stock) && stock > 0 ? stock : 99;
-        const currentQuantity = Number(item.quantity) || 1;
+  const increaseQuantity = async (productId) => {
+    if (operationRef.current) return failed();
 
-        return {
-          ...item,
-          quantity: Math.min(currentQuantity + 1, maxQuantity),
-        };
-      })
+    const item = cartItems.find(
+      (entry) => String(entry._id) === String(productId)
     );
+    if (!item) return failed();
+
+    const stock = Number(item.stock);
+    const maxQuantity =
+      Number.isFinite(stock) && stock > 0
+        ? Math.min(stock, MAX_QUANTITY)
+        : MAX_QUANTITY;
+    const currentQuantity = Number(item.quantity) || 1;
+
+    if (currentQuantity >= maxQuantity) return failed();
+
+    return changeQuantity(productId, currentQuantity + 1);
   };
 
-  const decreaseQuantity = (productId) => {
-    setCartItems((prevItems) =>
-      prevItems.map((item) =>
-        item._id === productId
-          ? {
-              ...item,
-              quantity: Math.max(1, (Number(item.quantity) || 1) - 1),
-            }
-          : item
-      )
+  const decreaseQuantity = async (productId) => {
+    if (operationRef.current) return failed();
+
+    const item = cartItems.find(
+      (entry) => String(entry._id) === String(productId)
     );
+    if (!item) return failed();
+
+    const currentQuantity = Number(item.quantity) || 1;
+    if (currentQuantity <= 1) return failed();
+
+    return changeQuantity(productId, currentQuantity - 1);
   };
 
   const removeFromCart = (productId) => {
-    setCartItems((prevItems) =>
-      prevItems.filter((item) => item._id !== productId)
+    if (!userId) {
+      goToSignIn();
+      return Promise.resolve(failed());
+    }
+
+    return requestCart(
+      `/api/cart/items/${encodeURIComponent(String(productId))}`,
+      { method: "DELETE" }
     );
   };
 
   const clearCart = () => {
-    setCartItems([]);
+    if (!userId) return Promise.resolve(failed());
+    return requestCart("/api/cart", { method: "DELETE" });
   };
 
   const cartCount = cartItems.reduce(
-    (total, item) => total + item.quantity,
+    (total, item) => total + (Number(item.quantity) || 0),
     0
   );
 
@@ -168,6 +209,7 @@ export const CartProvider = ({ children }) => {
         cartItems,
         cartCount,
         cartSubtotal,
+        cartLoading,
         addToCart,
         increaseQuantity,
         decreaseQuantity,

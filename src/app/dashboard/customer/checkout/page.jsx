@@ -121,7 +121,7 @@ const CheckoutPage = () => {
   const user = session?.user;
   const userId = user?.id;
 
-  const { cartItems, cartCount, cartSubtotal } = useCart();
+  const { cartItems, cartCount, cartSubtotal, cartLoading } = useCart();
 
   const [form, setForm] = useState({ name: "", phone: "", address: "" });
   const [fieldErrors, setFieldErrors] = useState({
@@ -246,7 +246,7 @@ const CheckoutPage = () => {
   /* ---------- Derived totals (recomputed live from the cart) ---------- */
 
   const subtotal = roundMoney(cartSubtotal);
-  const isEmptyCart = cartItems.length === 0;
+  const isEmptyCart = !cartLoading && cartItems.length === 0;
   const deliveryFee =
     subtotal > 0 && subtotal < FREE_DELIVERY_THRESHOLD ? DELIVERY_FEE : 0;
 
@@ -374,7 +374,7 @@ const CheckoutPage = () => {
   const handlePlaceOrder = async (event) => {
     event.preventDefault();
 
-    if (submitting) return;
+    if (submitting || cartLoading) return;
 
     setSubmitError("");
 
@@ -926,7 +926,7 @@ const CheckoutPage = () => {
 
             <button
               type="submit"
-              disabled={isEmptyCart || submitting}
+              disabled={cartLoading || isEmptyCart || submitting}
               className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
             >
               {submitting ? (
@@ -949,7 +949,7 @@ const CheckoutPage = () => {
               )}
             </button>
 
-            {isEmptyCart && (
+            {!cartLoading && isEmptyCart && (
               <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs leading-relaxed text-amber-800">
                 Your cart is empty, so there is nothing to pay yet.{" "}
                 <Link

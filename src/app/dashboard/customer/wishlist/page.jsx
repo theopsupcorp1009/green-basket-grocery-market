@@ -98,7 +98,12 @@ const WishlistSkeletonCard = () => (
 );
 
 const WishlistPage = () => {
-  const { wishlistIds, wishlistCount, toggleWishlist } = useWishlist();
+  const {
+    wishlistIds,
+    wishlistCount,
+    wishlistLoading,
+    removeFromWishlist,
+  } = useWishlist();
   const { addToCart, cartItems } = useCart();
 
   const [products, setProducts] = useState([]);
@@ -106,6 +111,8 @@ const WishlistPage = () => {
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [itemToRemove, setItemToRemove] = useState(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -152,7 +159,7 @@ const WishlistPage = () => {
     product: productsById.get(String(id)) || null,
   }));
 
-  const handleMoveToCart = (product) => {
+  const handleMoveToCart = async (product) => {
     if (!product) {
       toast.error("This product is no longer available.");
       return;
@@ -175,22 +182,47 @@ const WishlistPage = () => {
       return;
     }
 
-    addToCart(product);
-    toggleWishlist(productId);
-    toast.success(`${product.name} moved to cart.`);
+    const addResult = await addToCart(product);
+    if (!addResult.ok) return;
+
+    const removeResult = await removeFromWishlist(productId);
+
+    if (removeResult.ok) {
+      toast.success(`${product.name} moved to cart.`);
+    } else {
+      toast.success(`${product.name} added to your cart.`);
+    }
   };
 
-  const closeRemoveDialog = () => setItemToRemove(null);
-
-  const handleConfirmRemove = () => {
-    if (!itemToRemove) return;
-    toggleWishlist(itemToRemove.id);
-    toast.success(`${itemToRemove.name} removed from wishlist.`);
+  const closeRemoveDialog = () => {
+    if (removing) return;
     setItemToRemove(null);
+    setRemoveError("");
+  };
+
+  const handleConfirmRemove = async () => {
+    if (!itemToRemove || removing) return;
+
+    setRemoving(true);
+    setRemoveError("");
+
+    const result = await removeFromWishlist(itemToRemove.id);
+
+    if (result.ok) {
+      toast.success(`${itemToRemove.name} removed from wishlist.`);
+      setItemToRemove(null);
+    } else {
+      setRemoveError(
+        result.message || "Could not remove this item from your wishlist."
+      );
+    }
+
+    setRemoving(false);
   };
 
   const hasSavedItems = wishlistIds.length > 0;
-  const showEmptyState = !hasSavedItems && !loading;
+  const showLoading = loading || wishlistLoading;
+  const showEmptyState = !hasSavedItems && !showLoading;
 
   return (
     <div className="w-full">
@@ -201,8 +233,11 @@ const WishlistPage = () => {
             My Wishlist
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {wishlistCount} saved{" "}
-            {wishlistCount === 1 ? "product" : "products"}.
+            {wishlistLoading
+              ? "Loading your saved products..."
+              : `${wishlistCount} saved ${
+                  wishlistCount === 1 ? "product" : "products"
+                }.`}
           </p>
         </div>
 
@@ -236,10 +271,10 @@ const WishlistPage = () => {
       )}
 
       {/* Loading State */}
-      {!error && loading && hasSavedItems && (
+      {!error && showLoading && (hasSavedItems || wishlistLoading) && (
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
           {Array.from({
-            length: Math.min(Math.max(wishlistIds.length, 2), 4),
+            length: Math.min(Math.max(wishlistIds.length || 2, 2), 4),
           }).map((_, index) => (
             <WishlistSkeletonCard key={index} />
           ))}
@@ -275,7 +310,7 @@ const WishlistPage = () => {
       )}
 
       {/* Saved Products */}
-      {!error && !loading && hasSavedItems && (
+      {!error && !showLoading && hasSavedItems && (
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
           {savedEntries.map(({ id, product }) => {
             if (!product) {
@@ -464,6 +499,9 @@ const WishlistPage = () => {
           description="This product will be removed from your saved wishlist. You can save it again from the shop anytime."
           icon={<TrashIcon className="h-5 w-5" />}
           confirmLabel="Yes, Remove Item"
+          busyLabel="Removing..."
+          busy={removing}
+          error={removeError}
           onConfirm={handleConfirmRemove}
           onClose={closeRemoveDialog}
         />

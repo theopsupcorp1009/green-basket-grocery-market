@@ -1,76 +1,158 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
 import { authClient } from "@/lib/auth-client";
-import {
-  getScopedStorageKey,
-  readStoredArray,
-  writeStoredArray,
-} from "@/lib/scopedStorage";
+import { apiFetch, redirectToSignIn } from "@/lib/api";
+import { globalToastOptions } from "@/lib/toast";
 
 const WishlistContext = createContext(null);
 
-const LEGACY_WISHLIST_STORAGE_KEY = "greenbasket-wishlist";
+const failed = (message = "") => ({ ok: false, message });
+
+// Send guests to sign-in and bring them back to the page they were on.
+const goToSignIn = () => {
+  if (typeof window === "undefined") {
+    redirectToSignIn();
+    return;
+  }
+
+  redirectToSignIn(`${window.location.pathname}${window.location.search}`);
+};
 
 export const WishlistProvider = ({ children }) => {
   const { data: session, isPending } = authClient.useSession();
   const userId = session?.user?.id ? String(session.user.id) : null;
 
   const [wishlistIds, setWishlistIds] = useState([]);
-  const [loaded, setLoaded] = useState(false);
-  const activeKeyRef = useRef(null);
+  const [wishlistLoading, setWishlistLoading] = useState(true);
+  const operationRef = useRef(false);
+  const versionRef = useRef(0);
 
-  // Load the wishlist for the current account (or guest), merging a guest
-  // wishlist into the signed-in account once.
+  // Load the signed-in account's wishlist from the database
   useEffect(() => {
     if (isPending) return;
 
-    const guestKey = getScopedStorageKey("wishlist", null);
-    const key = getScopedStorageKey("wishlist", userId);
-    let nextIds = readStoredArray(
-      key,
-      userId ? null : LEGACY_WISHLIST_STORAGE_KEY
-    ).map(String);
+    const controller = new AbortController();
 
-    if (userId) {
-      const guestIds = readStoredArray(
-        guestKey,
-        LEGACY_WISHLIST_STORAGE_KEY
-      ).map(String);
+    const loadWishlist = async () => {
+      if (!userId) {
+        versionRef.current += 1;
+        setWishlistIds([]);
+        setWishlistLoading(false);
+        return;
+      }
 
-      if (guestIds.length > 0) {
-        const merged = [...new Set([...nextIds, ...guestIds])];
+      const version = versionRef.current;
+      setWishlistLoading(true);
 
-        if (merged.length !== nextIds.length) {
-          nextIds = merged;
-          writeStoredArray(key, nextIds);
+      try {
+        const response = await apiFetch("/api/wishlist", {
+          signal: controller.signal,
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(
+            data?.message || "Could not load your wishlist. Please try again."
+          );
         }
 
-        writeStoredArray(guestKey, []);
-      }
-    }
+        // Ignore a stale response if the wishlist changed while it was loading
+        if (!controller.signal.aborted && versionRef.current === version) {
+          setWishlistIds(
+            Array.isArray(data.productIds) ? data.productIds.map(String) : []
+          );
+        }
+      } catch (err) {
+        if (err?.name === "AbortError") return;
 
-    activeKeyRef.current = key;
-    // One-time hydration from localStorage after session resolves
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setWishlistIds(nextIds);
-    setLoaded(true);
+        if (!controller.signal.aborted) {
+          setWishlistIds([]);
+          toast.error(
+            err?.message || "Could not load your wishlist. Please try again.",
+            globalToastOptions
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setWishlistLoading(false);
+        }
+      }
+    };
+
+    loadWishlist();
+
+    return () => controller.abort();
   }, [isPending, userId]);
 
-  // Save the wishlist under the active account's key whenever it changes
-  useEffect(() => {
-    if (!loaded || !activeKeyRef.current) return;
-    writeStoredArray(activeKeyRef.current, wishlistIds);
-  }, [wishlistIds, loaded]);
+  // Every wishlist change is saved in the database and answers with the fresh ids
+  const requestWishlist = async (path, options = {}) => {
+    if (!userId) {
+      goToSignIn();
+      return failed();
+    }
 
-  const toggleWishlist = (productId) => {
-    const id = String(productId);
+    if (operationRef.current) return failed();
 
-    setWishlistIds((prevIds) =>
-      prevIds.includes(id)
-        ? prevIds.filter((item) => item !== id)
-        : [...prevIds, id]
+    operationRef.current = true;
+
+    try {
+      const response = await apiFetch(path, options);
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        const message =
+          data?.message || "Could not update your wishlist. Please try again.";
+        toast.error(message, globalToastOptions);
+        return failed(message);
+      }
+
+      versionRef.current += 1;
+      setWishlistIds(
+        Array.isArray(data.productIds) ? data.productIds.map(String) : []
+      );
+      return { ok: true, message: data.message || "" };
+    } catch (err) {
+      const message =
+        err?.message || "Could not reach the server. Please try again.";
+      toast.error(message, globalToastOptions);
+      return failed(message);
+    } finally {
+      operationRef.current = false;
+    }
+  };
+
+  const addToWishlist = (productId) =>
+    requestWishlist("/api/wishlist/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ productId: String(productId) }),
+    });
+
+  const removeFromWishlist = (productId) => {
+    if (!userId) {
+      goToSignIn();
+      return Promise.resolve(failed());
+    }
+
+    return requestWishlist(
+      `/api/wishlist/items/${encodeURIComponent(String(productId))}`,
+      { method: "DELETE" }
     );
+  };
+
+  const toggleWishlist = async (productId) => {
+    const id = String(productId);
+    const wasSaved = wishlistIds.includes(id);
+
+    if (wasSaved) {
+      const result = await removeFromWishlist(id);
+      return { ...result, added: false };
+    }
+
+    const result = await addToWishlist(id);
+    return { ...result, added: true };
   };
 
   const isWishlisted = (productId) =>
@@ -81,7 +163,10 @@ export const WishlistProvider = ({ children }) => {
       value={{
         wishlistIds,
         wishlistCount: wishlistIds.length,
+        wishlistLoading,
         toggleWishlist,
+        addToWishlist,
+        removeFromWishlist,
         isWishlisted,
       }}
     >

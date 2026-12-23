@@ -75,7 +75,7 @@ const ProductCard = ({ product, index = 0 }) => {
   const lowStock = inStock && stock <= 5;
   const canAnimateButton = inStock && !inCart && !shouldReduceMotion;
 
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
     if (!inStock) {
       toast.error(`${product.name} is out of stock.`);
       return;
@@ -88,12 +88,13 @@ const ProductCard = ({ product, index = 0 }) => {
       return;
     }
 
-    addToCart(product);
-    toast.success(`${product.name} added to cart.`);
+    const result = await addToCart(product);
+    if (result.ok) toast.success(`${product.name} added to cart.`);
   };
 
-  const handleToggleWishlist = () => {
-    toggleWishlist(productId);
+  const handleToggleWishlist = async () => {
+    const result = await toggleWishlist(productId);
+    if (!result.ok) return;
 
     if (wishlisted) {
       toast.success(`${product.name} removed from wishlist.`);

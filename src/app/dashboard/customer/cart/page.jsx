@@ -74,10 +74,13 @@ const StoreIcon = ({ className = "h-4 w-4" }) => (
 const CartPage = () => {
   const { data: session } = authClient.useSession();
   const [itemToRemove, setItemToRemove] = useState(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState("");
   const {
     cartItems,
     cartCount,
     cartSubtotal,
+    cartLoading,
     increaseQuantity,
     decreaseQuantity,
     removeFromCart,
@@ -87,7 +90,7 @@ const CartPage = () => {
   const canCheckout =
     String(session?.user?.role || "customer").toLowerCase() === "customer";
 
-  const handleIncrease = (item) => {
+  const handleIncrease = async (item) => {
     const quantity = Number(item.quantity) || 1;
     const maxQuantity = getMaxQuantity(item);
 
@@ -100,11 +103,13 @@ const CartPage = () => {
       return;
     }
 
-    increaseQuantity(item._id);
-    toast.success(`${item.name} quantity increased to ${quantity + 1}.`);
+    const result = await increaseQuantity(item._id);
+    if (result.ok) {
+      toast.success(`${item.name} quantity increased to ${quantity + 1}.`);
+    }
   };
 
-  const handleDecrease = (item) => {
+  const handleDecrease = async (item) => {
     const quantity = Number(item.quantity) || 1;
 
     if (quantity <= 1) {
@@ -114,17 +119,36 @@ const CartPage = () => {
       return;
     }
 
-    decreaseQuantity(item._id);
-    toast.success(`${item.name} quantity decreased to ${quantity - 1}.`);
+    const result = await decreaseQuantity(item._id);
+    if (result.ok) {
+      toast.success(`${item.name} quantity decreased to ${quantity - 1}.`);
+    }
   };
 
-  const closeRemoveDialog = () => setItemToRemove(null);
-
-  const handleConfirmRemove = () => {
-    if (!itemToRemove) return;
-    removeFromCart(itemToRemove._id);
-    toast.success(`${itemToRemove.name} removed from cart.`);
+  const closeRemoveDialog = () => {
+    if (removing) return;
     setItemToRemove(null);
+    setRemoveError("");
+  };
+
+  const handleConfirmRemove = async () => {
+    if (!itemToRemove || removing) return;
+
+    setRemoving(true);
+    setRemoveError("");
+
+    const result = await removeFromCart(itemToRemove._id);
+
+    if (result.ok) {
+      toast.success(`${itemToRemove.name} removed from cart.`);
+      setItemToRemove(null);
+    } else {
+      setRemoveError(
+        result.message || "Could not remove this item from your cart."
+      );
+    }
+
+    setRemoving(false);
   };
 
   return (
@@ -135,15 +159,27 @@ const CartPage = () => {
           My Cart
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          {isEmpty
-            ? "Your basket is waiting to be filled with fresh groceries."
-            : `${formatCount(cartCount)} ${
-                cartCount === 1 ? "item" : "items"
-              } ready for checkout. Review quantities before you continue.`}
+          {cartLoading
+            ? "Loading your saved cart..."
+            : isEmpty
+              ? "Your basket is waiting to be filled with fresh groceries."
+              : `${formatCount(cartCount)} ${
+                  cartCount === 1 ? "item" : "items"
+                } ready for checkout. Review quantities before you continue.`}
         </p>
       </header>
 
-      {isEmpty ? (
+      {cartLoading ? (
+        <section
+          aria-label="Loading cart"
+          className="mt-6 flex flex-col items-center justify-center rounded-3xl border border-slate-200/80 bg-white px-6 py-16 text-center shadow-sm"
+        >
+          <span className="h-8 w-8 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-600" />
+          <p className="mt-4 text-sm font-medium text-slate-600">
+            Loading your cart...
+          </p>
+        </section>
+      ) : isEmpty ? (
         /* Empty Cart */
         <section
           aria-labelledby="empty-cart-heading"
@@ -363,6 +399,9 @@ const CartPage = () => {
           description="This item and its selected quantity will be removed from your cart. You can add it again from the shop anytime."
           icon={<TrashIcon className="h-5 w-5" />}
           confirmLabel="Yes, Remove Item"
+          busyLabel="Removing..."
+          busy={removing}
+          error={removeError}
           onConfirm={handleConfirmRemove}
           onClose={closeRemoveDialog}
         />
