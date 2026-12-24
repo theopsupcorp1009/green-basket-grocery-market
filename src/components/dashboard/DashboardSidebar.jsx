@@ -118,6 +118,12 @@ const icons = {
       <path d="m16 11 2 2 4-4" />
     </svg>
   ),
+  tag: (
+    <svg {...iconProps}>
+      <path d="M20.6 13.4 11 3H3v8l9.6 9.6a2 2 0 0 0 2.8 0l5.2-5.2a2 2 0 0 0 0-2.8Z" />
+      <circle cx="7.5" cy="7.5" r="1.5" />
+    </svg>
+  ),
 };
 
 const getNavItems = (role, cartCount, wishlistCount) => {
@@ -135,6 +141,11 @@ const getNavItems = (role, cartCount, wishlistCount) => {
         label: "Manage Products",
         href: "/dashboard/admin/products",
         icon: "package",
+      },
+      {
+        label: "Manage Categories",
+        href: "/dashboard/admin/categories",
+        icon: "tag",
       },
       {
         label: "Manage Orders",
@@ -163,6 +174,11 @@ const getNavItems = (role, cartCount, wishlistCount) => {
         label: "Add Product",
         href: "/dashboard/manager/add-product",
         icon: "plus",
+      },
+      {
+        label: "Categories",
+        href: "/dashboard/manager/categories",
+        icon: "tag",
       },
       {
         label: "Manage Orders",

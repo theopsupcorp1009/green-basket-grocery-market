@@ -1,15 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 
-const categories = [
-  "All",
-  "Vegetables",
-  "Fruits",
-  "Dairy & Eggs",
-  "Bakery",
-  "Pantry",
-];
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const stripVariants = {
   hidden: { opacity: 0, y: 12 },
@@ -26,6 +20,46 @@ const pillVariants = {
 };
 
 const CategoryStrip = () => {
+  // Approved categories come from MongoDB; "All" is only a storefront label.
+  const [categoryNames, setCategoryNames] = useState([]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadCategories = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/categories`);
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch categories");
+        }
+
+        const data = await response.json();
+
+        if (cancelled) return;
+
+        const names = Array.isArray(data?.categories)
+          ? data.categories
+              .map((category) => category?.name)
+              .filter(Boolean)
+          : [];
+        setCategoryNames(names);
+      } catch {
+        if (!cancelled) {
+          setCategoryNames([]);
+        }
+      }
+    };
+
+    loadCategories();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const categories = ["All", ...categoryNames];
+
   return (
     <section className="w-full px-4 pb-4 sm:px-6 lg:px-8">
       <motion.div

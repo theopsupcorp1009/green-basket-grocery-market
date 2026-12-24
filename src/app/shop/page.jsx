@@ -8,14 +8,6 @@ import ProductCard from "@/components/shop/ProductCard";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const PRODUCTS_PER_PAGE = 8;
 
-const CATEGORY_ORDER = [
-  "Vegetables",
-  "Fruits",
-  "Dairy & Eggs",
-  "Bakery",
-  "Pantry",
-];
-
 const sortOptions = [
   { value: "featured", label: "Sort: Featured" },
   { value: "price-asc", label: "Price: Low to High" },
@@ -66,6 +58,8 @@ const BoltIcon = () => (
 
 const ShopPage = () => {
   const [products, setProducts] = useState([]);
+  // Approved category names loaded from MongoDB for the filter pills
+  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -84,17 +78,30 @@ const ShopPage = () => {
 
     const loadProducts = async () => {
       try {
-        const response = await fetch(`${API_URL}/products`);
+        const [productsResponse, categoriesResponse] = await Promise.all([
+          fetch(`${API_URL}/products`),
+          fetch(`${API_URL}/api/categories`),
+        ]);
 
-        if (!response.ok) {
-          throw new Error("Failed to fetch products");
+        if (!productsResponse.ok || !categoriesResponse.ok) {
+          throw new Error("Failed to fetch catalog");
         }
 
-        const data = await response.json();
+        const data = await productsResponse.json();
+        const categoryData = await categoriesResponse.json();
+        const categoryNames = Array.isArray(categoryData?.categories)
+          ? categoryData.categories
+              .map((category) => category?.name)
+              .filter(Boolean)
+          : [];
 
         if (cancelled) return;
 
         setProducts(Array.isArray(data) ? data : []);
+        setCategories(categoryNames);
+        setSelectedCategory((prev) =>
+          prev === "All" || categoryNames.includes(prev) ? prev : "All"
+        );
         setError("");
       } catch {
         if (cancelled) return;
@@ -119,19 +126,6 @@ const ShopPage = () => {
     setError("");
     setReloadKey((key) => key + 1);
   };
-
-  // Build category list from products, keeping a clean storefront order
-  const categories = [
-    ...new Set(products.map((product) => product.category).filter(Boolean)),
-  ].sort((a, b) => {
-    const aIndex = CATEGORY_ORDER.indexOf(a);
-    const bIndex = CATEGORY_ORDER.indexOf(b);
-
-    if (aIndex === -1 && bIndex === -1) return a.localeCompare(b);
-    if (aIndex === -1) return 1;
-    if (bIndex === -1) return -1;
-    return aIndex - bIndex;
-  });
 
   const query = search.trim().toLowerCase();
 

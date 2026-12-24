@@ -15,7 +15,6 @@ import {
   UploadIcon,
 } from "@/components/dashboard/icons";
 import {
-  PRODUCT_CATEGORIES,
   PRODUCT_FIELD_ORDER,
   toFormNumber,
   validateProductForm,
@@ -31,9 +30,10 @@ import {
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 // Same defaults as the Add Product design so the manager only fills in the rest.
+// The category starts empty and is set to the first approved category from the API.
 const EMPTY_FORM = {
   name: "",
-  category: "Vegetables",
+  category: "",
   price: "",
   discountPrice: "",
   unit: "500g",
@@ -108,6 +108,9 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
   const isAdmin = scope === "admin";
   const listHref = isAdmin ? "/dashboard/admin/products" : "/dashboard/manager/my-store";
   const listLabel = isAdmin ? "Back to Products" : "Back to My Store";
+  const categoriesHref = isAdmin
+    ? "/dashboard/admin/categories"
+    : "/dashboard/manager/categories";
 
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
@@ -123,7 +126,8 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
   const [originalStoreId, setOriginalStoreId] = useState("");
   const [storeError, setStoreError] = useState("");
   const [stores, setStores] = useState([]);
-  const [categories, setCategories] = useState(PRODUCT_CATEGORIES);
+  // Approved categories are loaded from the backend with the product form data
+  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [missingProduct, setMissingProduct] = useState(false);
@@ -165,10 +169,9 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
           );
         }
 
-        const nextCategories =
-          Array.isArray(data?.categories) && data.categories.length > 0
-            ? data.categories
-            : PRODUCT_CATEGORIES;
+        const nextCategories = Array.isArray(data?.categories)
+          ? data.categories
+          : [];
         setCategories(nextCategories);
 
         if (isAdmin) {
@@ -193,7 +196,7 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
 
           setForm({
             name: existing.name || "",
-            category: existing.category || nextCategories[0] || "Vegetables",
+            category: existing.category || nextCategories[0] || "",
             price: toFormNumber(existing.price),
             discountPrice: toFormNumber(existing.discountPrice),
             unit: existing.unit || "",
@@ -230,6 +233,17 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
             toast.success("Product details refreshed.");
           }
         } else {
+          // New products default to the first approved category in the list
+          setForm((prev) => ({
+            ...prev,
+            category: nextCategories.includes(prev.category)
+              ? prev.category
+              : nextCategories[0] || "",
+          }));
+          setFieldErrors((prev) =>
+            prev.category ? { ...prev, category: "" } : prev
+          );
+
           if (isAdmin) {
             // New products default to the first active store in the list
             setStoreId(firstActiveStoreId(data?.stores));
@@ -348,7 +362,7 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
       return;
     }
 
-    const errors = validateProductForm(form);
+    const errors = validateProductForm(form, categories);
     setFieldErrors(errors);
 
     const firstInvalid = PRODUCT_FIELD_ORDER.find((field) => errors[field]);
@@ -591,13 +605,18 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
                       }
                       className={`${inputClass(
                         Boolean(fieldErrors.category)
-                      )} cursor-pointer appearance-none pr-10`}
+                      )} cursor-pointer appearance-none pr-10 disabled:cursor-not-allowed disabled:bg-slate-50`}
+                      disabled={categories.length === 0}
                     >
-                      {categoryOptions.map((category) => (
-                        <option key={category} value={category}>
-                          {category}
-                        </option>
-                      ))}
+                      {categories.length === 0 ? (
+                        <option value="">No approved categories available</option>
+                      ) : (
+                        categoryOptions.map((category) => (
+                          <option key={category} value={category}>
+                            {category}
+                          </option>
+                        ))
+                      )}
                     </select>
                     <ChevronDownIcon className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   </div>
@@ -605,6 +624,18 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
                     id="product-category-error"
                     message={fieldErrors.category}
                   />
+                  {categories.length === 0 && !fieldErrors.category && (
+                    <p className="mt-1.5 text-xs text-amber-700">
+                      No approved categories yet.{" "}
+                      <Link
+                        href={categoriesHref}
+                        className="font-semibold underline underline-offset-2 hover:text-amber-800"
+                      >
+                        Request a category
+                      </Link>{" "}
+                      and wait for admin approval.
+                    </p>
+                  )}
                 </div>
 
                 {/* Regular Price */}

@@ -15,6 +15,7 @@ const ConfirmDialog = ({
   error = "",
   icon,
   tone = "danger",
+  children,
   onConfirm,
   onClose,
 }) => {
@@ -64,6 +65,9 @@ const ConfirmDialog = ({
         >
           {description}
         </p>
+
+        {/* Optional extra fields (for example a rejection reason) */}
+        {children && <div className="mt-4">{children}</div>}
 
         {error && (
           <p

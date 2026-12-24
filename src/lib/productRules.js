@@ -2,18 +2,12 @@
 // and the server agree on what counts as a valid product / coupon.
 export const LOW_STOCK_THRESHOLD = 5;
 
-export const PRODUCT_CATEGORIES = [
-  "Fruits",
-  "Vegetables",
-  "Dairy & Eggs",
-  "Bakery",
-  "Pantry",
-  "Beverages",
-  "Meat & Seafood",
-  "Snacks",
-];
-
 export const COUPON_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{2,19}$/;
+
+// Category names come from the backend (approved MongoDB categories), so the
+// product form passes the fetched list in for validation.
+export const CATEGORY_NAME_MAX_LENGTH = 40;
+export const CATEGORY_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9 &'.-]{1,39}$/;
 
 export const hasAtMostTwoDecimals = (value) =>
   Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
@@ -23,7 +17,8 @@ export const toFormNumber = (value) =>
   value === null || value === undefined || value === "" ? "" : String(value);
 
 // Returns an object with one message per invalid field ("" when valid).
-export const validateProductForm = (values) => {
+// allowedCategories is the list of approved categories fetched from the API.
+export const validateProductForm = (values, allowedCategories = []) => {
   const errors = {
     name: "",
     category: "",
@@ -41,8 +36,15 @@ export const validateProductForm = (values) => {
   }
 
   const category = String(values.category ?? "").trim();
-  if (!PRODUCT_CATEGORIES.includes(category)) {
+  const allowed = Array.isArray(allowedCategories) ? allowedCategories : [];
+
+  if (!category) {
     errors.category = "Please choose a category.";
+  } else if (allowed.length === 0) {
+    errors.category =
+      "No approved categories are available yet. Request a category and wait for admin approval.";
+  } else if (!allowed.includes(category)) {
+    errors.category = "Please choose an approved category.";
   }
 
   const priceText = String(values.price ?? "").trim();
@@ -100,6 +102,26 @@ export const validateProductForm = (values) => {
   }
 
   return errors;
+};
+
+// Validates the "Request Category" form on the manager categories page.
+// Mirrors parseCategoryName in green-basket-server/index.js.
+export const validateCategoryName = (value) => {
+  const name = String(value ?? "").trim().replace(/\s+/g, " ");
+
+  if (name.length < 2 || name.length > CATEGORY_NAME_MAX_LENGTH) {
+    return `Category name must be between 2 and ${CATEGORY_NAME_MAX_LENGTH} characters.`;
+  }
+
+  if (!CATEGORY_NAME_PATTERN.test(name)) {
+    return "Category name may only use letters, numbers, spaces and these symbols: & ' . -";
+  }
+
+  if (name.toLowerCase() === "all") {
+    return "That category name is reserved.";
+  }
+
+  return "";
 };
 
 export const PRODUCT_FIELD_ORDER = [
