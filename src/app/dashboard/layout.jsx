@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { getDashboardRole } from "@/lib/redirect";
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
+import NotificationBell from "@/components/dashboard/NotificationBell";
 
 const getRole = (user) => String(user?.role || "customer").toLowerCase();
 
@@ -82,11 +83,30 @@ export default function DashboardLayout({ children }) {
     return <LoadingScreen message="Redirecting to your dashboard..." />;
   }
 
+  // Admins and store managers get the DB-backed notification bell (new store
+  // requests for admins, review outcomes for managers). Customers don't.
+  const showNotifications = role === "admin" || role === "manager";
+
   return (
     <div className="min-h-screen w-full bg-slate-50 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <DashboardSidebar user={user} role={role} />
-        <div className="min-w-0 flex-1">{children}</div>
+        <div className="min-w-0 flex-1">
+          {showNotifications && (
+            <div className="mb-5 flex items-center justify-end gap-3">
+              <div className="hidden text-right sm:block">
+                <p className="max-w-[14rem] truncate text-sm font-bold text-slate-900">
+                  {user.name || "GreenBasket User"}
+                </p>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  {role === "admin" ? "Administrator" : "Store Manager"}
+                </p>
+              </div>
+              <NotificationBell role={role} />
+            </div>
+          )}
+          {children}
+        </div>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
@@ -8,24 +9,29 @@ import { apiFetch } from "@/lib/api";
 import StatCard from "@/components/dashboard/StatCard";
 import MonthlyRevenueChart from "@/components/dashboard/MonthlyRevenueChart";
 import OrderStatusBadge from "@/components/dashboard/OrderStatusBadge";
+import { StatusPill, TypePill } from "@/components/dashboard/RequestBadges";
 import {
   ErrorState,
   PageHeader,
   StatCardsSkeleton,
 } from "@/components/dashboard/States";
 import {
+  ArrowRightIcon,
   CheckCheckIcon,
   ClipboardIcon,
   ClockIcon,
   DollarIcon,
+  InboxIcon,
   PackageIcon,
   StoreIcon,
   UserIcon,
   UsersIcon,
 } from "@/components/dashboard/icons";
+import { describeStoreRequest } from "@/components/dashboard/storeRequests";
 import {
   formatCount,
   formatCurrency,
+  formatDateTime,
   formatOrderDate,
   formatOrderNumber,
 } from "@/lib/format";
@@ -61,6 +67,24 @@ const STAT_CARDS = [
     iconTextClass: "text-emerald-600",
     format: formatCount,
     href: "/dashboard/admin/stores",
+  },
+  {
+    key: "totalStoreRequests",
+    label: "Store Requests",
+    icon: InboxIcon,
+    iconBgClass: "bg-cyan-50",
+    iconTextClass: "text-cyan-600",
+    format: formatCount,
+    href: "/dashboard/admin/requests",
+  },
+  {
+    key: "openStoreRequests",
+    label: "Open Store Requests",
+    icon: ClockIcon,
+    iconBgClass: "bg-orange-50",
+    iconTextClass: "text-orange-600",
+    format: formatCount,
+    href: "/dashboard/admin/requests?status=open",
   },
   {
     key: "totalProducts",
@@ -109,9 +133,38 @@ const STAT_CARDS = [
   },
 ];
 
+// Summary chips shown above the recent store requests list on the overview.
+// Each chip opens Manage Requests filtered to that status.
+const REQUEST_SUMMARY_CHIPS = [
+  {
+    key: "pending",
+    label: "Pending",
+    href: "/dashboard/admin/requests?status=pending",
+    className: "bg-amber-50 text-amber-700 ring-amber-200",
+  },
+  {
+    key: "reviewing",
+    label: "Reviewing",
+    href: "/dashboard/admin/requests?status=reviewing",
+    className: "bg-indigo-50 text-indigo-700 ring-indigo-200",
+  },
+  {
+    key: "accepted",
+    label: "Accepted",
+    href: "/dashboard/admin/requests?status=accepted",
+    className: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  },
+  {
+    key: "rejected",
+    label: "Rejected",
+    href: "/dashboard/admin/requests?status=rejected",
+    className: "bg-rose-50 text-rose-700 ring-rose-200",
+  },
+];
+
 const OverviewSkeleton = () => (
   <>
-    <StatCardsSkeleton count={8} />
+    <StatCardsSkeleton count={10} />
     <div className="mt-6 animate-pulse rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
       <div className="h-5 w-52 rounded-full bg-slate-200" />
       <div className="mt-2 h-3 w-72 max-w-full rounded-full bg-slate-100" />
@@ -196,6 +249,11 @@ const AdminOverviewPage = () => {
   const recentOrders = Array.isArray(overview?.recentOrders)
     ? overview.recentOrders
     : [];
+  const storeRequestSummary = overview?.storeRequests?.summary || {};
+  const recentStoreRequests = Array.isArray(overview?.storeRequests?.recent)
+    ? overview.storeRequests.recent
+    : [];
+  const openStoreRequests = Number(storeRequestSummary.open) || 0;
   const monthlyTotal = monthlyRevenue.reduce(
     (sum, entry) => sum + (Number(entry?.revenue) || 0),
     0
@@ -263,6 +321,143 @@ const AdminOverviewPage = () => {
             <div className="mt-5">
               <MonthlyRevenueChart data={monthlyRevenue} />
             </div>
+          </section>
+
+          {/* Store Requests (manager requests waiting for admin review) */}
+          <section
+            aria-labelledby="admin-store-requests-heading"
+            className="mt-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm"
+          >
+            <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2
+                    id="admin-store-requests-heading"
+                    className="text-base font-bold text-slate-900 sm:text-lg"
+                  >
+                    Store Requests
+                  </h2>
+                  {openStoreRequests > 0 && (
+                    <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-700">
+                      {formatCount(openStoreRequests)} waiting for review
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                  Add, update and delete requests sent by store managers. Open
+                  requests appear first.
+                </p>
+              </div>
+              <Link
+                href="/dashboard/admin/requests"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+              >
+                Manage Requests
+                <ArrowRightIcon />
+              </Link>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/50 px-5 py-3.5 sm:px-6">
+              {REQUEST_SUMMARY_CHIPS.map((chip) => (
+                <Link
+                  key={chip.key}
+                  href={chip.href}
+                  className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 ${chip.className}`}
+                >
+                  {chip.label}
+                  <span className="rounded-full bg-white/70 px-1.5 py-0.5 text-[11px] font-extrabold leading-none tabular-nums">
+                    {formatCount(storeRequestSummary[chip.key] ?? 0)}
+                  </span>
+                </Link>
+              ))}
+            </div>
+
+            {recentStoreRequests.length === 0 ? (
+              <div className="px-5 py-10 text-center sm:px-6">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+                  <InboxIcon className="h-5 w-5" />
+                </span>
+                <p className="mt-3 text-sm font-semibold text-slate-700">
+                  No store requests yet
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Requests from store managers to add, update or delete their
+                  store will show up here and in your notifications.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <caption className="sr-only">
+                    The five most relevant store requests from managers
+                  </caption>
+                  <thead>
+                    <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <th scope="col" className="px-5 py-3 sm:px-6">
+                        Request
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Requested By
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Status
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Submitted
+                      </th>
+                      <th scope="col" className="px-5 py-3 text-right sm:px-6">
+                        Action
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {recentStoreRequests.map((request) => {
+                      const description = describeStoreRequest(request);
+
+                      return (
+                        <tr
+                          key={request._id || request.id}
+                          className="align-top transition-colors hover:bg-slate-50/70"
+                        >
+                          <td className="px-5 py-3.5 sm:px-6">
+                            <TypePill type={request.type} />
+                            <p className="mt-1.5 font-bold text-slate-900">
+                              {description.headline}
+                            </p>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <span className="block font-medium text-slate-800">
+                              {request.requestedByName || "Store manager"}
+                            </span>
+                            <span className="block text-[11px] text-slate-500">
+                              {request.requestedByEmail || "—"}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <StatusPill status={request.status} />
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-xs text-slate-500">
+                            {formatDateTime(request.createdAt)}
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-3.5 text-right sm:px-6">
+                            <Link
+                              href="/dashboard/admin/requests"
+                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-emerald-700 transition-colors hover:bg-emerald-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                            >
+                              {request.status === "pending" ||
+                              request.status === "reviewing"
+                                ? "Review"
+                                : "View"}
+                              <ArrowRightIcon className="h-3.5 w-3.5" />
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
 
           <div className="mt-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-2">

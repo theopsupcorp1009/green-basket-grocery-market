@@ -9,6 +9,7 @@ import { authClient } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
 import { useQueryFilter } from "@/lib/useQueryFilter";
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
+import StoreRequestPanel from "@/components/dashboard/StoreRequestPanel";
 import {
   EmptyState,
   ErrorState,
@@ -238,6 +239,9 @@ const MyStoreContent = () => {
           Add Product
         </Link>
       </PageHeader>
+
+      {/* Store details + add/update/delete requests sent to the admin */}
+      <StoreRequestPanel />
 
       {error && (
         <ErrorState

@@ -198,3 +198,31 @@ export const CardIcon = ({ className = "h-5 w-5" }) => (
     <path d="M2 10h20M6 15h4" />
   </svg>
 );
+
+export const BellIcon = ({ className = "h-5 w-5" }) => (
+  <svg className={className} {...iconProps}>
+    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+  </svg>
+);
+
+export const InboxIcon = ({ className = "h-5 w-5" }) => (
+  <svg className={className} {...iconProps}>
+    <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+    <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z" />
+  </svg>
+);
+
+export const EyeIcon = ({ className = "h-4 w-4" }) => (
+  <svg className={className} {...iconProps}>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+export const RefreshIcon = ({ className = "h-4 w-4" }) => (
+  <svg className={className} {...iconProps}>
+    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+    <path d="M21 3v6h-6" />
+  </svg>
+);
