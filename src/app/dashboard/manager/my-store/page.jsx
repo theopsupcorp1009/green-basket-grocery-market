@@ -7,6 +7,7 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
+import { useManagerStore } from "@/context/ManagerStoreContext";
 import { useQueryFilter } from "@/lib/useQueryFilter";
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import StoreRequestPanel from "@/components/dashboard/StoreRequestPanel";
@@ -76,6 +77,9 @@ const getFinalPrice = (product) => {
 const MyStoreContent = () => {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
+  const managerStore = useManagerStore();
+  const selectedStoreId = managerStore?.selectedStoreId || "";
+  const storesLoading = managerStore?.loading ?? false;
 
   const [store, setStore] = useState(null);
   const [products, setProducts] = useState([]);
@@ -92,22 +96,26 @@ const MyStoreContent = () => {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
-  // Load only the products that belong to this manager's store
+  // Load only the products that belong to the manager's selected store
   useEffect(() => {
-    if (sessionPending || !userId) return;
+    if (sessionPending || !userId || storesLoading) return;
 
     const controller = new AbortController();
     const isRetry = reloadKey > 0;
+    const productsUrl = selectedStoreId
+      ? `${API_URL}/api/manager/products?storeId=${encodeURIComponent(
+          selectedStoreId
+        )}`
+      : `${API_URL}/api/manager/products`;
 
     const loadProducts = async () => {
       setLoading(true);
       setError("");
 
       try {
-        const response = await apiFetch(
-          `${API_URL}/api/manager/products`,
-          { signal: controller.signal }
-        );
+        const response = await apiFetch(productsUrl, {
+          signal: controller.signal,
+        });
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
@@ -144,7 +152,7 @@ const MyStoreContent = () => {
     loadProducts();
 
     return () => controller.abort();
-  }, [userId, sessionPending, reloadKey]);
+  }, [userId, sessionPending, reloadKey, selectedStoreId, storesLoading]);
 
   const storeName = store?.storeName || "";
 
@@ -240,8 +248,9 @@ const MyStoreContent = () => {
         </Link>
       </PageHeader>
 
-      {/* Store details + add/update/delete requests sent to the admin */}
-      <StoreRequestPanel />
+      {/* Store details + add/update/delete requests sent to the admin. Keyed by
+          store so switching stores starts fresh drafts for the new store. */}
+      <StoreRequestPanel key={selectedStoreId || "primary"} storeId={selectedStoreId} />
 
       {error && (
         <ErrorState

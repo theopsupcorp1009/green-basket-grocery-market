@@ -5,6 +5,7 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
+import { useManagerStore } from "@/context/ManagerStoreContext";
 import StatCard from "@/components/dashboard/StatCard";
 import WeeklySalesChart from "@/components/dashboard/WeeklySalesChart";
 import {
@@ -114,28 +115,36 @@ const ChartSkeleton = () => (
 const ManagerOverviewPage = () => {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
+  const managerStore = useManagerStore();
+  const selectedStoreId = managerStore?.selectedStoreId || "";
+  const managedStores = managerStore?.stores || [];
+  const storesLoading = managerStore?.loading ?? false;
 
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Load the store's live stats, weekly sales and chart data
+  // Load the selected store's live stats, weekly sales and chart data
   useEffect(() => {
-    if (sessionPending || !userId) return;
+    if (sessionPending || !userId || storesLoading) return;
 
     const controller = new AbortController();
     const isRetry = reloadKey > 0;
+    const overviewUrl = selectedStoreId
+      ? `${API_URL}/api/manager/overview?storeId=${encodeURIComponent(
+          selectedStoreId
+        )}`
+      : `${API_URL}/api/manager/overview`;
 
     const loadOverview = async () => {
       setLoading(true);
       setError("");
 
       try {
-        const response = await apiFetch(
-          `${API_URL}/api/manager/overview`,
-          { signal: controller.signal }
-        );
+        const response = await apiFetch(overviewUrl, {
+          signal: controller.signal,
+        });
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
@@ -168,7 +177,7 @@ const ManagerOverviewPage = () => {
     loadOverview();
 
     return () => controller.abort();
-  }, [userId, sessionPending, reloadKey]);
+  }, [userId, sessionPending, reloadKey, selectedStoreId, storesLoading]);
 
   const storeName = overview?.store?.storeName || "";
   const stats = overview?.stats || {};
@@ -187,7 +196,7 @@ const ManagerOverviewPage = () => {
         subtitle={
           storeName ? (
             <>
-              Assigned Store:{" "}
+              {managedStores.length > 1 ? "Selected Store" : "Assigned Store"}:{" "}
               <span className="font-semibold text-slate-700">{storeName}</span>
             </>
           ) : (

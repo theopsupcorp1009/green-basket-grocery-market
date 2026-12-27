@@ -399,9 +399,29 @@ const AdminUsersContent = () => {
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-slate-600">
-                          {user.role === "manager" && user.storeName ? (
-                            <span className="whitespace-nowrap">
-                              {user.storeName}
+                          {user.role === "manager" &&
+                          (user.storeNames?.length > 0 || user.storeName) ? (
+                            <span className="flex max-w-[220px] flex-wrap gap-1">
+                              {(user.storeNames?.length > 0
+                                ? user.storeNames
+                                : [user.storeName]
+                              ).map((name, index) => (
+                                <span
+                                  key={`${name}-${index}`}
+                                  title={
+                                    index === 0 && user.storeNames?.length > 1
+                                      ? "Primary store"
+                                      : undefined
+                                  }
+                                  className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                    index === 0
+                                      ? "bg-emerald-50 text-emerald-700"
+                                      : "bg-slate-100 text-slate-600"
+                                  }`}
+                                >
+                                  {name}
+                                </span>
+                              ))}
                             </span>
                           ) : (
                             <span className="text-slate-400">—</span>

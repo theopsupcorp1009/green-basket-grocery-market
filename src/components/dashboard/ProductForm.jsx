@@ -8,6 +8,7 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
+import { useManagerStore } from "@/context/ManagerStoreContext";
 import { ErrorState, PageHeader } from "@/components/dashboard/States";
 import {
   ChevronDownIcon,
@@ -100,9 +101,17 @@ const FormSkeleton = () => (
 );
 
 // Shared Add / Edit Product form for store managers and admins.
-// Managers always add to their own store; admins pick the store in the form.
+// Managers add to the store selected in their store switcher and can pick
+// another of their stores right in the form (a product can never be moved to a
+// store the manager does not manage). Admins pick any store in the form.
 // The product image is uploaded as a real file to imgbb through our API.
-const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
+// initialStoreId is an optional admin shortcut (?storeId= from Manage Stores).
+const ProductForm = ({
+  mode = "add",
+  productId = "",
+  scope = "manager",
+  initialStoreId = "",
+}) => {
   const router = useRouter();
   const isEdit = mode === "edit";
   const isAdmin = scope === "admin";
@@ -115,17 +124,29 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
 
+  // Managers get their store list + selected store from the dashboard header
+  // switcher; the provider is only mounted on manager dashboard pages.
+  const managerStore = useManagerStore();
+  const managerStores = managerStore?.stores || [];
+  const selectedManagerStoreId = managerStore?.selectedStoreId || "";
+  const storesLoading = isAdmin ? false : managerStore?.loading ?? false;
+  // Only an add-mode manager form follows the switcher selection. An edit form
+  // opens the product in its own store, wherever the switcher is pointing.
+  const managerAddStoreId = !isAdmin && !isEdit ? selectedManagerStoreId : "";
+
   const [form, setForm] = useState(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState(EMPTY_ERRORS);
   const [submitError, setSubmitError] = useState("");
   const [saving, setSaving] = useState(false);
 
   const [storeName, setStoreName] = useState("");
-  // Admin only: the store this product belongs to + every store to choose from
+  // The store this product belongs to + every store to choose from (all stores
+  // for admins, the manager's assigned stores for managers)
   const [storeId, setStoreId] = useState("");
   const [originalStoreId, setOriginalStoreId] = useState("");
   const [storeError, setStoreError] = useState("");
   const [stores, setStores] = useState([]);
+  const loadedOnceRef = useRef(false);
   // Approved categories are loaded from the backend with the product form data
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -139,25 +160,49 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
   const [imageError, setImageError] = useState("");
   const imageInputRef = useRef(null);
 
-  // Load the manager's store (or, for admins, all stores) and the product when editing
+  // Load the product context: all stores + products for admins, the selected
+  // store's catalog for a manager adding a product, or the product's own store
+  // for a manager editing a product.
   useEffect(() => {
     if (sessionPending || !userId) return;
+    // Wait for the manager's store list so the add form starts in the store
+    // selected in the switcher.
+    if (storesLoading) return;
 
     const controller = new AbortController();
     const isRetry = reloadKey > 0;
+    // Changing the store in the manager's own Store dropdown (add mode) is a
+    // background refresh: keep the form on screen instead of flashing a
+    // skeleton, since the typed product details must stay visible.
+    const isManagerStoreSwitch =
+      !isAdmin && !isEdit && loadedOnceRef.current && !isRetry;
 
     const loadFormContext = async () => {
-      setLoading(true);
+      if (!isManagerStoreSwitch) {
+        setLoading(true);
+      }
       setLoadError("");
       setMissingProduct(false);
 
       try {
-        const response = await apiFetch(
-          isAdmin
-            ? `${API_URL}/api/admin/products`
-            : `${API_URL}/api/manager/products`,
-          { signal: controller.signal }
-        );
+        let requestUrl;
+        if (isAdmin) {
+          requestUrl = `${API_URL}/api/admin/products`;
+        } else if (isEdit) {
+          requestUrl = `${API_URL}/api/manager/products/${encodeURIComponent(
+            productId
+          )}`;
+        } else {
+          requestUrl = managerAddStoreId
+            ? `${API_URL}/api/manager/products?storeId=${encodeURIComponent(
+                managerAddStoreId
+              )}`
+            : `${API_URL}/api/manager/products`;
+        }
+
+        const response = await apiFetch(requestUrl, {
+          signal: controller.signal,
+        });
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
@@ -174,11 +219,20 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
           : [];
         setCategories(nextCategories);
 
+        const responseStores = Array.isArray(data?.stores) ? data.stores : [];
+
         if (isAdmin) {
-          const allStores = Array.isArray(data?.stores) ? data.stores : [];
-          setStores(allStores);
+          setStores(responseStores);
         } else {
+          // Managers only ever see stores assigned to them from the API
+          setStores(responseStores);
           setStoreName(data?.store?.storeName || "");
+          if (!isEdit) {
+            setStoreId(
+              data?.store?.storeId || managerAddStoreId || responseStores[0]?.storeId || ""
+            );
+            setStoreError("");
+          }
         }
 
         if (isEdit) {
@@ -209,13 +263,13 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
           if (isAdmin) {
             // Keep the product's current store even when that store is inactive
             const existingStoreId = String(existing.storeId || "").trim();
-            const knownStore = (Array.isArray(data?.stores) ? data.stores : []).some(
+            const knownStore = responseStores.some(
               (store) => store.storeId === existingStoreId
             );
 
-            const initialStoreId = existingStoreId || firstStoreId(data?.stores);
-            setStoreId(initialStoreId);
-            setOriginalStoreId(initialStoreId);
+            const nextStoreId = existingStoreId || firstStoreId(responseStores);
+            setStoreId(nextStoreId);
+            setOriginalStoreId(nextStoreId);
             if (existingStoreId && !knownStore) {
               setStores((prev) => [
                 ...prev,
@@ -227,6 +281,9 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
               ]);
             }
             setStoreError("");
+          } else {
+            // A manager's edit form always shows the product's own store
+            setStoreId(data?.store?.storeId || existing.storeId || "");
           }
 
           if (isRetry) {
@@ -245,8 +302,18 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
           );
 
           if (isAdmin) {
-            // New products default to the first active store in the list
-            setStoreId(firstActiveStoreId(data?.stores));
+            // New products open in the store chosen from Manage Stores
+            // (?storeId=) when it is active, otherwise the first active store.
+            const preferredStoreId = String(initialStoreId || "").trim();
+            const preferredIsUsable = responseStores.some(
+              (store) =>
+                store.storeId === preferredStoreId && store.active !== false
+            );
+            setStoreId(
+              preferredIsUsable
+                ? preferredStoreId
+                : firstActiveStoreId(responseStores)
+            );
             setStoreError("");
           }
           if (isRetry) {
@@ -268,6 +335,7 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
         toast.error(message);
       } finally {
         if (!controller.signal.aborted) {
+          loadedOnceRef.current = true;
           setLoading(false);
         }
       }
@@ -276,7 +344,20 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
     loadFormContext();
 
     return () => controller.abort();
-  }, [userId, sessionPending, isEdit, productId, reloadKey, isAdmin]);
+    // managerAddStoreId is intentionally a trigger: picking another store in
+    // the form reloads its catalog details, and the typed product fields stay
+    // in state across that refresh.
+  }, [
+    userId,
+    sessionPending,
+    isEdit,
+    productId,
+    reloadKey,
+    isAdmin,
+    storesLoading,
+    managerAddStoreId,
+    initialStoreId,
+  ]);
 
   const updateField = (field) => (event) => {
     const { value } = event.target;
@@ -350,12 +431,22 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
       return;
     }
 
-    // Admins must choose a store before the rest of the form is validated
-    if (isAdmin && !storeId) {
-      const message =
-        stores.length === 0
-          ? "Add a store first from Manage Stores, then come back to add a product."
-          : "Please choose a store for this product.";
+    // A store is required when adding: admins choose any store, managers add
+    // to one of the stores assigned to them.
+    const needsStore = isAdmin || (!isAdmin && !isEdit);
+    if (needsStore && !storeId) {
+      let message;
+      if (isAdmin) {
+        message =
+          stores.length === 0
+            ? "Add a store first from Manage Stores, then come back to add a product."
+            : "Please choose a store for this product.";
+      } else {
+        message =
+          managerStoreChoices.length === 0
+            ? "No store is assigned to your account yet. Ask an admin to assign one."
+            : "Please choose which of your stores this product belongs to.";
+      }
       setStoreError(message);
       toast.error(message);
       document.getElementById("product-storeId")?.focus();
@@ -389,7 +480,10 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
       image: form.image.trim(),
       description: form.description.trim(),
     };
-    const payload = isAdmin ? { storeId, ...fields } : fields;
+    // Admins (add + edit) and managers adding a product send the store.
+    // A manager editing a product keeps it in its own store.
+    const payload =
+      isAdmin || !isEdit ? { storeId, ...fields } : fields;
 
     try {
       const response = await apiFetch(
@@ -453,6 +547,29 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
       ? [form.category, ...categories]
       : categories;
 
+  // Stores a manager can pick from in the form (their assigned stores only)
+  const managerStoreChoices =
+    managerStores.length > 0 ? managerStores : stores;
+  const showManagerStorePicker =
+    !isAdmin && !isEdit && managerStoreChoices.length > 1;
+  const showStorePicker = isAdmin || showManagerStorePicker;
+  const displayStoreName =
+    (storeId && stores.find((store) => store.storeId === storeId)?.storeName) ||
+    storeName;
+
+  const handleStorePick = (value) => {
+    setStoreId(value);
+    setStoreError("");
+    setSubmitError("");
+
+    if (!isAdmin) {
+      // Keep the selected store in sync with the dashboard header switcher
+      const picked = managerStoreChoices.find((store) => store.storeId === value);
+      if (picked) setStoreName(picked.storeName);
+      managerStore?.setSelectedStore(value);
+    }
+  };
+
   return (
     <div className="w-full">
       <PageHeader
@@ -460,10 +577,12 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
         subtitle={
           isAdmin ? (
             "Choose a store and fill in the product details."
-          ) : storeName ? (
+          ) : displayStoreName ? (
             <>
               Store:{" "}
-              <span className="font-semibold text-slate-700">{storeName}</span>
+              <span className="font-semibold text-slate-700">
+                {displayStoreName}
+              </span>
             </>
           ) : (
             "Fill in the details below to update your store catalog."
@@ -484,8 +603,9 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
           <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
             <form onSubmit={handleSubmit} noValidate>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                {/* Store (admin only) — managers always add to their own store */}
-                {isAdmin && (
+                {/* Store: admins pick any store; managers with more than one
+                    store can pick which of their stores receives the product */}
+                {showStorePicker && (
                   <div className="sm:col-span-2">
                     <label
                       htmlFor="product-storeId"
@@ -498,11 +618,7 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
                         id="product-storeId"
                         name="storeId"
                         value={storeId}
-                        onChange={(event) => {
-                          setStoreId(event.target.value);
-                          setStoreError("");
-                          setSubmitError("");
-                        }}
+                        onChange={(event) => handleStorePick(event.target.value)}
                         aria-invalid={storeError ? "true" : "false"}
                         aria-describedby={
                           storeError
@@ -513,10 +629,13 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
                           Boolean(storeError)
                         )} cursor-pointer appearance-none pr-10`}
                       >
-                        {stores.length === 0 && (
+                        {isAdmin && stores.length === 0 && (
                           <option value="">No stores available</option>
                         )}
-                        {stores.map((store) => {
+                        {!isAdmin && managerStoreChoices.length === 0 && (
+                          <option value="">No stores available</option>
+                        )}
+                        {(isAdmin ? stores : managerStoreChoices).map((store) => {
                           const inactive = store.active === false;
                           // Products already in an inactive store can stay there
                           const canKeep = isEdit && store.storeId === originalStoreId;
@@ -547,8 +666,9 @@ const ProductForm = ({ mode = "add", productId = "", scope = "manager" }) => {
                         id="product-storeId-help"
                         className="mt-1.5 text-xs text-slate-500"
                       >
-                        Inactive stores can&apos;t receive new products. Manage
-                        stores from the Manage Stores page.
+                        {isAdmin
+                          ? "Inactive stores can't receive new products. Manage stores from the Manage Stores page."
+                          : "Choose which of your stores this product belongs to. You can manage each store separately from the store switcher."}
                       </p>
                     )}
                   </div>

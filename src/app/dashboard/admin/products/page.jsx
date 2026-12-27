@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
+import { useQueryFilter } from "@/lib/useQueryFilter";
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import {
   EmptyState,
@@ -46,7 +47,7 @@ const getFinalPrice = (product) => {
   return { finalPrice: price, hasDiscount: false };
 };
 
-const AdminProductsPage = () => {
+const AdminProductsContent = () => {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
 
@@ -55,7 +56,9 @@ const AdminProductsPage = () => {
   const [lowStockThreshold, setLowStockThreshold] = useState(
     LOW_STOCK_THRESHOLD
   );
-  const [storeFilter, setStoreFilter] = useState("all");
+  // ?storeId=... preselects a store, so "Products" links on Manage Stores open
+  // the list already filtered to that store. "all" keeps the URL clean.
+  const [storeFilter, setStoreFilter] = useQueryFilter("storeId", "all", null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -211,6 +214,14 @@ const AdminProductsPage = () => {
   };
 
   const hasProducts = products.length > 0;
+  // "Add Product" keeps the store filter, so a store picked on Manage Stores
+  // is preselected in the add form as well.
+  const addProductHref =
+    activeFilter !== "all"
+      ? `/dashboard/admin/products/add?storeId=${encodeURIComponent(
+          activeFilter
+        )}`
+      : "/dashboard/admin/products/add";
 
   return (
     <div className="w-full">
@@ -237,7 +248,7 @@ const AdminProductsPage = () => {
         </div>
 
         <Link
-          href="/dashboard/admin/products/add"
+          href={addProductHref}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
         >
           <PlusIcon />
@@ -261,7 +272,7 @@ const AdminProductsPage = () => {
           description="Add the first product to any of your stores and it will appear here and on the storefront right away."
         >
           <Link
-            href="/dashboard/admin/products/add"
+            href={addProductHref}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
           >
             <PlusIcon />
@@ -489,5 +500,19 @@ const AdminProductsPage = () => {
     </div>
   );
 };
+
+// useQueryFilter reads useSearchParams, which needs a Suspense boundary when
+// the page is pre-rendered.
+const AdminProductsPage = () => (
+  <Suspense
+    fallback={
+      <div className="w-full">
+        <TableSkeleton rows={6} />
+      </div>
+    }
+  >
+    <AdminProductsContent />
+  </Suspense>
+);
 
 export default AdminProductsPage;

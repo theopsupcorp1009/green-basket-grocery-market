@@ -5,6 +5,7 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
+import { useManagerStore } from "@/context/ManagerStoreContext";
 import { useQueryFilter } from "@/lib/useQueryFilter";
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import PaymentStatusBadge from "@/components/dashboard/PaymentStatusBadge";
@@ -65,6 +66,9 @@ const getStatusOptions = (status, statuses) => {
 const ManageOrdersContent = () => {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
+  const managerStore = useManagerStore();
+  const selectedStoreId = managerStore?.selectedStoreId || "";
+  const storesLoading = managerStore?.loading ?? false;
 
   const [store, setStore] = useState(null);
   const [orders, setOrders] = useState([]);
@@ -91,22 +95,26 @@ const ManageOrdersContent = () => {
   const [delivering, setDelivering] = useState(false);
   const [deliverError, setDeliverError] = useState("");
 
-  // Load every order that contains items from this manager's store
+  // Load every order that contains items from the manager's selected store
   useEffect(() => {
-    if (sessionPending || !userId) return;
+    if (sessionPending || !userId || storesLoading) return;
 
     const controller = new AbortController();
     const isRetry = reloadKey > 0;
+    const ordersUrl = selectedStoreId
+      ? `${API_URL}/api/manager/orders?storeId=${encodeURIComponent(
+          selectedStoreId
+        )}`
+      : `${API_URL}/api/manager/orders`;
 
     const loadOrders = async () => {
       setLoading(true);
       setError("");
 
       try {
-        const response = await apiFetch(
-          `${API_URL}/api/manager/orders`,
-          { signal: controller.signal }
-        );
+        const response = await apiFetch(ordersUrl, {
+          signal: controller.signal,
+        });
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
@@ -145,7 +153,7 @@ const ManageOrdersContent = () => {
     loadOrders();
 
     return () => controller.abort();
-  }, [userId, sessionPending, reloadKey]);
+  }, [userId, sessionPending, reloadKey, selectedStoreId, storesLoading]);
 
   const storeName = store?.storeName || "";
 

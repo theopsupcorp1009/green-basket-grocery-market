@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { authClient } from "@/lib/auth-client";
@@ -13,6 +14,7 @@ import {
   TableSkeleton,
 } from "@/components/dashboard/States";
 import {
+  PackageIcon,
   PencilIcon,
   PlusIcon,
   SpinnerIcon,
@@ -391,7 +393,7 @@ const AdminStoresPage = () => {
     <div className="w-full">
       <PageHeader
         title="Manage Stores"
-        subtitle="Add new stores, rename them, control which ones are live, and remove empty stores."
+        subtitle="Add new stores, open each store's products to manage them individually, control which ones are live, and remove empty stores."
       >
         <button
           type="button"
@@ -568,7 +570,7 @@ const AdminStoresPage = () => {
           </h2>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1040px] text-left text-sm">
+            <table className="w-full min-w-[1180px] text-left text-sm">
               <caption className="sr-only">
                 Stores with their managers, products, orders, revenue, status
                 and actions
@@ -652,8 +654,28 @@ const AdminStoresPage = () => {
                           {isActive ? "Active" : "Inactive"}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-5 py-3.5 sm:px-6">
-                        <div className="flex items-center gap-2">
+                      <td className="px-5 py-3.5 sm:px-6">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/dashboard/admin/products?storeId=${encodeURIComponent(
+                              store.storeId
+                            )}`}
+                            aria-label={`View products in ${store.storeName}`}
+                            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 transition-colors hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                          >
+                            <PackageIcon className="h-3 w-3" />
+                            Products
+                          </Link>
+                          <Link
+                            href={`/dashboard/admin/products/add?storeId=${encodeURIComponent(
+                              store.storeId
+                            )}`}
+                            aria-label={`Add product to ${store.storeName}`}
+                            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                          >
+                            <PlusIcon className="h-3 w-3" />
+                            Add Product
+                          </Link>
                           <button
                             type="button"
                             onClick={() => openEditForm(store)}

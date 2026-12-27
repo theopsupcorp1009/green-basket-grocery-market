@@ -88,7 +88,10 @@ const LoadingPanel = () => (
 
 // Store details + "request a change" form + request history, shown on the
 // manager's My Store page. Every action creates a request for the admin.
-const StoreRequestPanel = () => {
+// storeId is the store currently selected in the manager's store switcher:
+// update / delete requests are sent for that store, "add" requests always ask
+// for a new store to be added to the manager's stores.
+const StoreRequestPanel = ({ storeId = "" }) => {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
 
@@ -120,10 +123,14 @@ const StoreRequestPanel = () => {
       setError("");
 
       try {
-        const response = await apiFetch(
-          `${API_URL}/api/manager/store-requests`,
-          { signal: controller.signal }
-        );
+        const requestsUrl = storeId
+          ? `${API_URL}/api/manager/store-requests?storeId=${encodeURIComponent(
+              storeId
+            )}`
+          : `${API_URL}/api/manager/store-requests`;
+        const response = await apiFetch(requestsUrl, {
+          signal: controller.signal,
+        });
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
@@ -156,7 +163,7 @@ const StoreRequestPanel = () => {
     loadStoreRequests();
 
     return () => controller.abort();
-  }, [userId, sessionPending, reloadKey]);
+  }, [userId, sessionPending, reloadKey, storeId]);
 
   const openRequest =
     requests.find((request) => isOpenStoreRequest(request.status)) || null;
@@ -268,7 +275,10 @@ const StoreRequestPanel = () => {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(confirmTarget.payload),
+          body: JSON.stringify({
+            ...confirmTarget.payload,
+            ...(storeId ? { storeId } : {}),
+          }),
         }
       );
       const data = await response.json().catch(() => ({}));
@@ -416,7 +426,14 @@ const StoreRequestPanel = () => {
             </div>
             <button
               type="button"
-              onClick={() => setReloadKey((key) => key + 1)}
+              onClick={() => {
+                setReloadKey((key) => key + 1);
+                // The admin may have just accepted an add request; ask the
+                // store switcher to pick up any newly approved store.
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new Event("gb:manager-stores-changed"));
+                }
+              }}
               aria-label="Refresh store details and requests"
               title="Refresh"
               className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
@@ -515,8 +532,8 @@ const StoreRequestPanel = () => {
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-rose-700">
                     If the admin accepts, the store is permanently removed and
-                    its managers move back to the default store. This action
-                    can&apos;t be undone.
+                    you lose access to it. If it was your only store you fall
+                    back to the default store. This action can&apos;t be undone.
                   </p>
                   {canDelete ? (
                     <p className="mt-3 rounded-xl border border-emerald-200 bg-white px-3.5 py-2.5 text-xs font-medium leading-relaxed text-emerald-700">
@@ -650,7 +667,7 @@ const StoreRequestPanel = () => {
                   {isDeleteForm
                     ? "The admin reviews the request before anything is deleted."
                     : formType === "add"
-                      ? "Once accepted, the new store is created and you become its manager."
+                      ? "Once accepted, the new store is created and added to the stores you manage."
                       : "Only the fields you change are applied once an admin accepts."}
                 </p>
               </div>
@@ -760,7 +777,7 @@ const StoreRequestPanel = () => {
                           <>
                             <span className="block text-xs leading-relaxed text-emerald-700">
                               {request.type === "add"
-                                ? "Store created and assigned to you."
+                                ? "Store created and added to your stores."
                                 : request.type === "update"
                                   ? "Store details updated."
                                   : "Store deleted."}
@@ -802,10 +819,10 @@ const StoreRequestPanel = () => {
           }
           description={
             confirmTarget.type === "add"
-              ? `"${confirmTarget.payload.storeName}" will be sent to the admin for approval. Once accepted, the new store is created and you are assigned as its manager.`
+              ? `"${confirmTarget.payload.storeName}" will be sent to the admin for approval. Once accepted, the new store is created and added to the stores you manage — switch to it anytime from the store switcher.`
               : confirmTarget.type === "update"
                 ? `Your requested changes to "${currentStoreName}" will be sent to the admin. Nothing changes until an admin accepts the request.`
-                : `This asks the admin to permanently delete "${currentStoreName}". If accepted, the store is removed and its managers move back to the default store. This action can't be undone.`
+                : `This asks the admin to permanently delete "${currentStoreName}". If accepted, the store is removed and you lose access to it; if it was your only store you move back to the default store. This action can't be undone.`
           }
           icon={
             confirmTarget.type === "delete" ? (

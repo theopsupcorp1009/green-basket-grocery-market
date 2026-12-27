@@ -320,13 +320,13 @@ const AdminRequestsContent = () => {
     if (decision === "accepted") {
       if (request.type === "add") {
         dialogTitle = `Accept request to add "${label}"?`;
-        dialogDescription = `Once accepted, "${label}" is created as an active store and ${managerName} is assigned to it as manager.`;
+        dialogDescription = `Once accepted, "${label}" is created as an active store and added to the stores managed by ${managerName}. Their existing stores stay assigned and they can switch to the new store from the store switcher.`;
       } else if (request.type === "update") {
         dialogTitle = `Accept update request for "${label}"?`;
         dialogDescription = `Once accepted, the changes below are applied to "${label}" right away. Products and assigned managers are updated automatically if the store is renamed.`;
       } else {
         dialogTitle = `Accept request to delete "${label}"?`;
-        dialogDescription = `Once accepted, "${label}" is permanently deleted and its managers move back to the default store. This action can't be undone.`;
+        dialogDescription = `Once accepted, "${label}" is permanently deleted. Managers who also manage other stores keep them; a manager left with no stores falls back to the default store. This action can't be undone.`;
       }
 
       dialogBullets = reviewDescription?.details || [];
@@ -615,7 +615,7 @@ const AdminRequestsContent = () => {
                                       request.appliedStoreName
                                         ? ` as "${request.appliedStoreName}"`
                                         : ""
-                                    } and manager assigned.`
+                                    } and added to manager's stores.`
                                   : request.type === "update"
                                     ? `Applied to "${request.appliedStoreName || request.storeName}".`
                                     : `Store "${request.appliedStoreName || request.storeName}" deleted.`}
@@ -697,11 +697,12 @@ const AdminRequestsContent = () => {
 
           <p className="border-t border-slate-100 bg-slate-50/50 px-5 py-3 text-[11px] leading-relaxed text-slate-500 sm:px-6">
             Start Review lets the manager know you are looking at the request.
-            Accepting an add request creates the store and assigns the manager
-            to it; accepting an update renames the store or changes its
+            Accepting an add request creates the store and adds it to the
+            requesting manager&apos;s stores — their existing stores stay
+            assigned; accepting an update renames the store or changes its
             description; accepting a delete removes the store only when it has
-            no products or order history. Managers are notified of every
-            decision.
+            no products or order history, and managers keep any other stores
+            they manage. Managers are notified of every decision.
           </p>
         </section>
       )}

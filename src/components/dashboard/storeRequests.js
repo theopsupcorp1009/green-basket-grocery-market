@@ -121,7 +121,7 @@ export const describeStoreRequest = (request) => {
         proposed?.description
           ? `Description: ${proposed.description}`
           : "No description provided",
-        "The requesting manager will be assigned to this store.",
+        "The requesting manager will be able to manage this store in addition to their existing stores.",
       ],
     };
   }
@@ -164,7 +164,7 @@ export const describeStoreRequest = (request) => {
       current?.description
         ? `Description: ${current.description}`
         : "No description on file",
-      "Deleting removes the store and moves its managers back to the default store.",
+      "Deleting removes the store; managers keep any other stores they manage and fall back to the default store only if it was their only store.",
     ],
   };
 };
